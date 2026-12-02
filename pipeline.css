@@ -221,6 +221,9 @@ html.dark .pescalead-pipeline .lead-item {
 .pl-compact-tabs__menu > button:is(:hover,[aria-pressed="true"]) { background:var(--pl-soft); }
 .pl-compact-tabs :is(button,summary):focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
 
+.pl-dossier-host [class~="!bg-green-500"]:not([class~="!bg-red-500"]) { background:#0169d9 !important; color:#fff !important; }
+.pl-dossier-host [class~="!bg-green-500"]:not([class~="!bg-red-500"])::after,
+.pl-dossier-host [class~="!bg-green-500"]:not([class~="!bg-red-500"])[class~="rtl:before:bg-green-500"]:dir(rtl)::before { background:#0169d9; }
 .pl-dossier-actions > div > button { background: #122137; color: #71c8ff; border:1px solid #274569; }
 .pl-dossier-actions > div > button:hover { background:#193355; color:#b2e3ff; }
 .pl-dossier-actions > div > button > span { color:inherit; }
