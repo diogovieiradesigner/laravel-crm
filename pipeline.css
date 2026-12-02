@@ -1,0 +1,146 @@
+.pescalead-pipeline {
+    --pipeline-gap: .5rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--pipeline-gap);
+    min-width: 0;
+    min-height: 21rem;
+    height: calc(100dvh - 5.5rem);
+}
+
+.pescalead-pipeline .pescalead-pipeline__heading {
+    position: static;
+    align-items: center;
+    gap: .5rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.pescalead-pipeline__title-text {
+    font-size: 1.125rem;
+    line-height: 1.3;
+    letter-spacing: -.02em;
+    white-space: nowrap;
+}
+
+.pescalead-pipeline .pescalead-pipeline__actions .primary-button {
+    min-height: 2rem;
+    padding: .25rem .625rem;
+    font-size: .8125rem;
+    white-space: nowrap;
+}
+
+.pescalead-pipeline .pescalead-pipeline__content,
+.pescalead-pipeline__stack {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--pipeline-gap);
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+}
+
+.pescalead-pipeline__toolbar {
+    align-items: center;
+    min-width: 0;
+}
+
+.pescalead-pipeline__toolbar :is(button, input, select) {
+    font-size: .8125rem;
+}
+
+.pescalead-pipeline .pescalead-pipeline__toolbar .toolbarRight {
+    gap: .5rem;
+}
+
+.pescalead-pipeline .pescalead-pipeline__board {
+    display: grid;
+    flex: 1;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(13.25rem, 1fr);
+    grid-auto-rows: minmax(0, 1fr);
+    align-items: stretch;
+    gap: var(--pipeline-gap);
+    min-width: 0;
+    min-height: 0;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+}
+
+.pescalead-pipeline .pescalead-pipeline__column {
+    min-width: 0;
+    max-width: none;
+    min-height: 0;
+    gap: 0;
+    background: linear-gradient(180deg, #fff, rgb(255 255 255 / 0));
+}
+
+html.dark .pescalead-pipeline .pescalead-pipeline__column {
+    background: linear-gradient(180deg, #151515, rgb(21 21 21 / 0));
+}
+
+.pescalead-pipeline .pescalead-pipeline__stage-heading {
+    flex: none;
+    gap: .0625rem;
+    padding: .375rem .5rem;
+}
+
+.pescalead-pipeline .pescalead-pipeline__cards {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+    gap: .5rem;
+    padding: .25rem .375rem .375rem;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+}
+
+.pescalead-pipeline p.pescalead-pipeline__empty {
+    padding: .625rem .125rem;
+    text-align: center;
+    font-size: .75rem;
+    color: #626262;
+}
+
+html.dark .pescalead-pipeline p.pescalead-pipeline__empty {
+    color: #9b9b9b;
+}
+
+.pescalead-pipeline .lead-item {
+    gap: .5rem;
+    padding: .5rem;
+    box-shadow: none;
+}
+
+html.dark .pescalead-pipeline .lead-item {
+    background-color: #1b1b1b !important;
+    border-color: #333 !important;
+    border-width: 1px !important;
+}
+
+@media (min-width: 1240px) {
+    .pescalead-pipeline {
+        display: grid;
+        grid-template:
+            "title toolbar actions" auto
+            "board board board" minmax(0, 1fr)
+            / auto minmax(0, 1fr) auto;
+        align-items: center;
+    }
+
+    .pescalead-pipeline .pescalead-pipeline__heading,
+    .pescalead-pipeline .pescalead-pipeline__content,
+    .pescalead-pipeline__stack {
+        display: contents;
+    }
+
+    .pescalead-pipeline__title { grid-area: title; }
+    .pescalead-pipeline__toolbar { grid-area: toolbar; }
+    .pescalead-pipeline__actions { grid-area: actions; }
+    .pescalead-pipeline__board { grid-area: board; align-self: stretch; }
+}

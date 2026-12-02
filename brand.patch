@@ -1,0 +1,198 @@
+--- a/packages/Webkul/Admin/src/Resources/views/components/layouts/header/index.blade.php
++++ b/packages/Webkul/Admin/src/Resources/views/components/layouts/header/index.blade.php
+@@ -12,18 +12,14 @@
+                     alt="{{ config('app.name') }}"
+                 />
+             @else
+-                <img
+-                    class="h-10 max-sm:hidden"
+-                    src="{{ request()->cookie('dark_mode') ? vite()->asset('images/dark-logo.svg') : vite()->asset('images/logo.svg') }}"
+-                    id="logo-image"
+-                    alt="{{ config('app.name') }}"
+-                />
++                <x-admin::branding.wordmark class="pescalead-wordmark--desktop" />
+ 
+                 <img
+-                    class="h-10 sm:hidden"
+-                    src="{{ request()->cookie('dark_mode') ? vite()->asset('images/mobile-dark-logo.svg') : vite()->asset('images/mobile-light-logo.svg') }}"
+-                    id="logo-image"
+-                    alt="{{ config('app.name') }}"
++                    class="pescalead-brand-icon sm:hidden"
++                    src="{{ vite()->asset('images/mobile-light-logo.svg') }}"
++                    alt="Pesca Lead"
++                    width="32"
++                    height="32"
+                 />
+             @endif
+         </a>
+@@ -90,13 +86,7 @@
+                             height="24"
+                         />
+                     @else
+-                        <img
+-                            src="{{ request()->cookie('dark_mode') ? vite()->asset('images/dark-logo.svg') : vite()->asset('images/logo.svg') }}"
+-                            id="logo-image"
+-                            alt="{{ config('app.name') }}"
+-                            width="24"
+-                            height="24"
+-                        />
++                        <x-admin::branding.wordmark />
+                     @endif
+ 
+                     <!-- Version -->
+@@ -155,10 +145,6 @@
+             data() {
+                 return {
+                     isDarkMode: {{ request()->cookie('dark_mode') ?? 0 }},
+-
+-                    logo: "{{ vite()->asset('images/logo.svg') }}",
+-
+-                    dark_logo: "{{ vite()->asset('images/dark-logo.svg') }}",
+                 };
+             },
+ 
+@@ -174,15 +160,7 @@
+ 
+                     document.documentElement.classList.toggle('dark', this.isDarkMode === 1);
+ 
+-                    if (this.isDarkMode) {
+-                        this.$emitter.emit('change-theme', 'dark');
+-
+-                        document.getElementById('logo-image').src = this.dark_logo;
+-                    } else {
+-                        this.$emitter.emit('change-theme', 'light');
+-
+-                        document.getElementById('logo-image').src = this.logo;
+-                    }
++                    this.$emitter.emit('change-theme', this.isDarkMode ? 'dark' : 'light');
+                 },
+ 
+                 isDarkModeCookie() {
+--- a/packages/Webkul/Admin/src/Resources/views/components/layouts/sidebar/mobile/index.blade.php
++++ b/packages/Webkul/Admin/src/Resources/views/components/layouts/sidebar/mobile/index.blade.php
+@@ -24,12 +24,7 @@
+                         alt="{{ config('app.name') }}"
+                     />
+                 @else
+-                    <img
+-                        class="h-10"
+-                        src="{{ request()->cookie('dark_mode') ? vite()->asset('images/dark-logo.svg') : vite()->asset('images/logo.svg') }}"
+-                        id="logo-image"
+-                        alt="{{ config('app.name') }}"
+-                    />
++                    <x-admin::branding.wordmark />
+                 @endif
+             </x-slot>
+ 
+--- a/packages/Webkul/Admin/src/Resources/views/sessions/login.blade.php
++++ b/packages/Webkul/Admin/src/Resources/views/sessions/login.blade.php
+@@ -14,11 +14,7 @@
+                     alt="{{ config('app.name') }}"
+                 />
+             @else
+-                <img
+-                    class="w-max"
+-                    src="{{ vite()->asset('images/logo.svg') }}"
+-                    alt="{{ config('app.name') }}"
+-                />
++                <x-admin::branding.wordmark class="pescalead-wordmark--login" />
+             @endif
+ 
+             <div class="box-shadow flex min-w-[300px] flex-col rounded-md bg-white dark:bg-gray-900">
+@@ -102,13 +98,15 @@
+             </div>
+         </div>
+ 
+-        <!-- Powered By -->
+-        <div class="text-sm font-normal">
+-            @lang('admin::app.components.layouts.powered-by.description', [
+-                'krayin' => '<a class="text-brandColor hover:underline " href="https://krayincrm.com/">Krayin</a>',
+-                'webkul' => '<a class="text-brandColor hover:underline " href="https://webkul.com/">Webkul</a>',
+-            ]) 
+-        </div>
++        @if ((bool) core()->getConfigData('general.settings.footer.show'))
++            <!-- Powered By -->
++            <div class="text-sm font-normal">
++                @lang('admin::app.components.layouts.powered-by.description', [
++                    'krayin' => '<a class="text-brandColor hover:underline " href="https://krayincrm.com/">Krayin</a>',
++                    'webkul' => '<a class="text-brandColor hover:underline " href="https://webkul.com/">Webkul</a>',
++                ])
++            </div>
++        @endif
+     </div>
+ 
+     @push('scripts')
+--- a/packages/Webkul/Admin/src/Resources/views/sessions/forgot-password.blade.php
++++ b/packages/Webkul/Admin/src/Resources/views/sessions/forgot-password.blade.php
+@@ -14,11 +14,7 @@
+                     alt="{{ config('app.name') }}"
+                 />
+             @else
+-                <img
+-                    class="w-max"
+-                    src="{{ vite()->asset('images/logo.svg') }}"
+-                    alt="{{ config('app.name') }}"
+-                />
++                <x-admin::branding.wordmark class="pescalead-wordmark--login" />
+             @endif
+ 
+             <div class="box-shadow flex min-w-[300px] flex-col rounded-md bg-white dark:bg-gray-900">
+@@ -75,12 +71,14 @@
+             </div>
+         </div>
+ 
+-        <!-- Powered By -->
+-        <div class="text-sm font-normal">
+-            @lang('admin::app.components.layouts.powered-by.description', [
+-                'krayin' => '<a class="text-brandColor hover:underline " href="https://krayincrm.com/">Krayin</a>',
+-                'webkul' => '<a class="text-brandColor hover:underline " href="https://webkul.com/">Webkul</a>',
+-            ]) 
+-        </div>
++        @if ((bool) core()->getConfigData('general.settings.footer.show'))
++            <!-- Powered By -->
++            <div class="text-sm font-normal">
++                @lang('admin::app.components.layouts.powered-by.description', [
++                    'krayin' => '<a class="text-brandColor hover:underline " href="https://krayincrm.com/">Krayin</a>',
++                    'webkul' => '<a class="text-brandColor hover:underline " href="https://webkul.com/">Webkul</a>',
++                ])
++            </div>
++        @endif
+     </div>
+ </x-admin::layouts.anonymous>
+--- a/packages/Webkul/Admin/src/Resources/views/sessions/reset-password.blade.php
++++ b/packages/Webkul/Admin/src/Resources/views/sessions/reset-password.blade.php
+@@ -14,11 +14,7 @@
+                     alt="{{ config('app.name') }}"
+                 />
+             @else
+-                <img
+-                    class="w-max"
+-                    src="{{ vite()->asset('images/logo.svg') }}"
+-                    alt="{{ config('app.name') }}"
+-                />
++                <x-admin::branding.wordmark class="pescalead-wordmark--login" />
+             @endif
+ 
+             <div class="box-shadow flex min-w-[300px] flex-col rounded-md bg-white dark:bg-gray-900">
+@@ -120,12 +116,14 @@
+             </div>
+         </div>
+ 
+-        <!-- Powered By -->
+-        <div class="text-sm font-normal">
+-            @lang('admin::app.components.layouts.powered-by.description', [
+-                'krayin' => '<a class="text-brandColor hover:underline " href="https://krayincrm.com/">Krayin</a>',
+-                'webkul' => '<a class="text-brandColor hover:underline " href="https://webkul.com/">Webkul</a>',
+-            ]) 
+-        </div>
++        @if ((bool) core()->getConfigData('general.settings.footer.show'))
++            <!-- Powered By -->
++            <div class="text-sm font-normal">
++                @lang('admin::app.components.layouts.powered-by.description', [
++                    'krayin' => '<a class="text-brandColor hover:underline " href="https://krayincrm.com/">Krayin</a>',
++                    'webkul' => '<a class="text-brandColor hover:underline " href="https://webkul.com/">Webkul</a>',
++                ])
++            </div>
++        @endif
+     </div>
+ </x-admin::layouts.anonymous>

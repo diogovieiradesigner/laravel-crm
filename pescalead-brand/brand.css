@@ -1,0 +1,35 @@
+.pescalead-wordmark {
+    --wordmark-width: 10.5rem;
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+}
+
+.pescalead-wordmark img {
+    width: var(--wordmark-width);
+    height: auto;
+}
+
+.pescalead-wordmark .pescalead-wordmark__dark,
+html.dark .pescalead-wordmark .pescalead-wordmark__light {
+    display: none;
+}
+
+html.dark .pescalead-wordmark .pescalead-wordmark__dark {
+    display: block;
+}
+
+.pescalead-wordmark--login {
+    --wordmark-width: 13rem;
+}
+
+.pescalead-brand-icon {
+    width: 2rem;
+    height: 2rem;
+}
+
+@media (max-width: 524px) {
+    .pescalead-wordmark.pescalead-wordmark--desktop {
+        display: none;
+    }
+}

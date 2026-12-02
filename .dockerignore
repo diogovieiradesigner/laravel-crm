@@ -1,0 +1,17 @@
+*
+!Dockerfile
+!railway.toml
+!apache.conf
+!supervisor.conf
+!bootstrap.php
+!start.sh
+!install-dark-theme.php
+!install-pescalead-brand.php
+!dark-theme.css
+!pipeline.css
+!pipeline.patch
+!brand.patch
+!profile-menu.patch
+!instagram-profile.patch
+!pescalead-brand/
+!pescalead-brand/**

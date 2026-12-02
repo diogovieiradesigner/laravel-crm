@@ -1,0 +1,95 @@
+--- a/packages/Webkul/Admin/src/Resources/views/components/layouts/sidebar/desktop/index.blade.php
++++ b/packages/Webkul/Admin/src/Resources/views/components/layouts/sidebar/desktop/index.blade.php
+@@ -7,10 +7,12 @@
+         <nav class="sidebar-rounded grid w-full gap-2">
+             <!-- Navigation Menu -->
+             @foreach (menu()->getItems('admin') as $menuItem)
++                @continue(in_array($menuItem->getKey(), ['settings', 'configuration'], true))
++
+                 <div class="px-4 group/item {{ $menuItem->isActive() ? 'active' : 'inactive' }}">
+                     <a
+                         class="flex gap-2 p-1.5 items-center cursor-pointer hover:rounded-lg {{ $menuItem->isActive() == 'active' ? 'bg-brandColor rounded-lg' : ' hover:bg-gray-100 hover:dark:bg-gray-950' }} peer"
+-                        href="{{ ! in_array($menuItem->getKey(), ['settings', 'configuration']) && $menuItem->haveChildren() ? 'javascript:void(0)' : $menuItem->getUrl() }}"
++                        href="{{ $menuItem->haveChildren() ? 'javascript:void(0)' : $menuItem->getUrl() }}"
+                         @mouseleave="!isMenuActive ? hoveringMenu = '' : {}"
+                         @mouseover="hoveringMenu='{{$menuItem->getKey()}}'"
+                         @click="isMenuActive = !isMenuActive"
+@@ -20,7 +22,7 @@
+                         <div class="flex-1 flex justify-between items-center text-gray-600 dark:text-gray-300 font-medium whitespace-nowrap group-[.sidebar-collapsed]/container:hidden {{ $menuItem->isActive() ? 'text-white' : ''}} group">
+                             <p>{{ $menuItem->getName() }}</p>
+                         
+-                            @if ( ! in_array($menuItem->getKey(), ['settings', 'configuration']) && $menuItem->haveChildren())
++                            @if ( $menuItem->haveChildren())
+                                 <i class="icon-right-arrow rtl:icon-left-arrow invisible text-2xl group-hover/item:visible {{ $menuItem->isActive() ? 'text-white' : ''}}"></i>
+                             @endif
+                         </div>
+--- a/packages/Webkul/Admin/src/Resources/views/components/layouts/sidebar/mobile/index.blade.php
++++ b/packages/Webkul/Admin/src/Resources/views/components/layouts/sidebar/mobile/index.blade.php
+@@ -37,6 +37,8 @@
+                 <div class="journal-scroll h-[calc(100vh-100px)] overflow-auto">
+                     <nav class="grid w-full gap-2">
+                         @foreach (menu()->getItems('admin') as $menuItem)
++                            @continue(in_array($menuItem->getKey(), ['settings', 'configuration'], true))
++
+                             @php
+                                 $hasActiveChild = $menuItem->haveChildren() && collect($menuItem->getChildren())->contains(fn($child) => $child->isActive());
+ 
+@@ -50,9 +52,9 @@
+                                 data-menu-key="{{ $menuKey }}"
+                             >
+                                 <a
+-                                    href="{{ ! in_array($menuItem->getKey(), ['settings', 'configuration']) && $menuItem->haveChildren() ? 'javascript:void(0)' : $menuItem->getUrl() }}"
++                                    href="{{ $menuItem->haveChildren() ? 'javascript:void(0)' : $menuItem->getUrl() }}"
+                                     class="menu-link flex items-center justify-between rounded-lg p-2 transition-colors duration-200"
+-                                    @if ($menuItem->haveChildren() && !in_array($menuKey, ['settings', 'configuration']))
++                                    @if ($menuItem->haveChildren())
+                                         @click.prevent="toggleMenu('{{ $menuKey }}')"
+                                     @endif
+                                     :class="{ 'bg-brandColor text-white': activeMenu === '{{ $menuKey }}' || {{ $isMenuActive ? 'true' : 'false' }}, 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-950': !(activeMenu === '{{ $menuKey }}' || {{ $isMenuActive ? 'true' : 'false' }}) }"
+@@ -71,7 +73,7 @@
+                                     @endif
+                                 </a>
+ 
+-                                @if ($menuItem->haveChildren() && !in_array($menuKey, ['settings', 'configuration']))
++                                @if ($menuItem->haveChildren())
+                                     <div
+                                         class="submenu ml-1 mt-1 overflow-hidden rounded-b-lg border-l-2 transition-all duration-300 dark:border-gray-700"
+                                         :class="{ 'max-h-[500px] py-2 border-l-brandColor bg-gray-50 dark:bg-gray-900': activeMenu === '{{ $menuKey }}' || {{ $hasActiveChild ? 'true' : 'false' }}, 'max-h-0 py-0 border-transparent bg-transparent': activeMenu !== '{{ $menuKey }}' && !{{ $hasActiveChild ? 'true' : 'false' }} }"
+--- a/packages/Webkul/Admin/src/Resources/views/components/layouts/header/index.blade.php
++++ b/packages/Webkul/Admin/src/Resources/views/components/layouts/header/index.blade.php
+@@ -66,14 +66,14 @@
+                 @php($user = auth()->guard('user')->user())
+ 
+                 @if ($user->image)
+-                    <button class="flex h-9 w-9 cursor-pointer overflow-hidden rounded-full hover:opacity-80 focus:opacity-80">
++                    <button type="button" aria-label="{{ trans('admin::app.layouts.my-account') }}" class="flex h-9 w-9 cursor-pointer overflow-hidden rounded-full hover:opacity-80 focus:opacity-80">
+                         <img
+                             src="{{ $user->image_url }}"
+                             class="h-full w-full object-cover"
+                         />
+                     </button>
+                 @else
+-                    <button class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-pink-400 font-semibold leading-6 text-white">
++                    <button type="button" aria-label="{{ trans('admin::app.layouts.my-account') }}" class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-pink-400 font-semibold leading-6 text-white">
+                         {{ substr($user->name, 0, 1) }}
+                     </button>
+                 @endif
+@@ -113,6 +113,18 @@
+                         @lang('admin::app.layouts.my-account')
+                     </a>
+ 
++                    @foreach (menu()->getItems('admin') as $profileItem)
++                        @continue(!in_array($profileItem->getKey(), ['settings', 'configuration'], true))
++
++                        <a
++                            class="flex cursor-pointer items-center gap-2 px-5 py-2 text-base text-gray-800 hover:bg-gray-100 dark:text-white dark:hover:bg-gray-950"
++                            href="{{ $profileItem->getUrl() }}"
++                        >
++                            <span class="{{ $profileItem->getIcon() }} text-xl" aria-hidden="true"></span>
++                            {{ $profileItem->getName() }}
++                        </a>
++                    @endforeach
++
+                     <!--Admin logout-->
+                     <x-admin::form
+                         method="DELETE"

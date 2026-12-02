@@ -1,0 +1,215 @@
+--- a/packages/Webkul/Admin/src/Resources/views/leads/index.blade.php
++++ b/packages/Webkul/Admin/src/Resources/views/leads/index.blade.php
+@@ -3,26 +3,32 @@
+         {{ menu()->getLabel('leads', 'admin::app.leads.index.title') }}
+     </x-slot>
+ 
++    @php($pipelineView = (request()->view_type ?? 'kanban') !== 'table')
++    @if ($pipelineView)
++        <div class="pescalead-pipeline">
++    @endif
++
+     <!-- Header -->
+     {!! view_render_event('admin.leads.index.header.before') !!}
+ 
+-    <div class="scroll-reactive-sticky sticky top-[60px] z-[1000] flex items-center justify-between rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm shadow-sm dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300">
++    <div class="pescalead-pipeline__heading scroll-reactive-sticky sticky top-[60px] z-[1000] flex items-center justify-between rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm shadow-sm dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300">
+         {!! view_render_event('admin.leads.index.header.left.before') !!}
+ 
+-        <div class="flex flex-col gap-2">
+-            <!-- Breadcrumb's -->
+-            <x-admin::breadcrumbs name="leads" />
++        <div class="pescalead-pipeline__title flex flex-col gap-2">
++            @unless ($pipelineView)
++                <x-admin::breadcrumbs name="leads" />
++            @endunless
+ 
+-            <div class="text-xl font-bold dark:text-white">
++            <h1 class="pescalead-pipeline__title-text text-xl font-bold dark:text-white">
+                 {{ menu()->getLabel('leads', 'admin::app.leads.index.title') }}
+-            </div>
++            </h1>
+         </div>
+ 
+         {!! view_render_event('admin.leads.index.header.left.after') !!}
+ 
+         {!! view_render_event('admin.leads.index.header.right.before') !!}
+ 
+-        <div class="flex items-center gap-x-2.5">
++        <div class="pescalead-pipeline__actions flex items-center gap-x-2.5">
+             <!-- Upload File for Lead Creation -->
+             @if(core()->getConfigData('general.magic_ai.doc_generation.enabled'))
+                 @include('admin::leads.index.upload')
+@@ -54,7 +60,7 @@
+     {!! view_render_event('admin.leads.index.content.before') !!}
+ 
+     <!-- Content -->
+-    <div class="[&>*>*>*.toolbarRight]:max-lg:w-full [&>*>*>*.toolbarRight]:max-lg:justify-between [&>*>*>*.toolbarRight]:max-md:gap-y-2 [&>*>*>*.toolbarRight]:max-md:flex-wrap mt-3.5 [&>*>*:nth-child(1)]:max-lg:!flex-wrap">
++    <div class="pescalead-pipeline__content [&>*>*>*.toolbarRight]:max-lg:w-full [&>*>*>*.toolbarRight]:max-lg:justify-between [&>*>*>*.toolbarRight]:max-md:gap-y-2 [&>*>*>*.toolbarRight]:max-md:flex-wrap mt-3.5 [&>*>*:nth-child(1)]:max-lg:!flex-wrap">
+         @if ((request()->view_type ?? "kanban") == "table")
+             @include('admin::leads.index.table')
+         @else
+@@ -63,4 +69,7 @@
+     </div>
+ 
+     {!! view_render_event('admin.leads.index.content.after') !!}
++    @if ($pipelineView)
++        </div>
++    @endif
+ </x-admin::layouts>
+--- a/packages/Webkul/Admin/src/Resources/views/leads/index/kanban.blade.php
++++ b/packages/Webkul/Admin/src/Resources/views/leads/index/kanban.blade.php
+@@ -2,7 +2,7 @@
+ 
+ <!-- Kanban Vue Component -->
+ <v-leads-kanban ref="leadsKanban">
+-    <div class="flex flex-col gap-4">
++    <div class="pescalead-pipeline__stack flex flex-col gap-4">
+         <!-- Shimmer -->
+         <x-admin::shimmer.leads.index.kanban />
+     </div>
+@@ -16,27 +16,27 @@
+         id="v-leads-kanban-template"
+     >
+         <template v-if="isLoading">
+-            <div class="flex flex-col gap-4">
++            <div class="pescalead-pipeline__stack flex flex-col gap-4">
+                 <x-admin::shimmer.leads.index.kanban />
+             </div>
+         </template>
+ 
+         <template v-else>
+-            <div class="flex flex-col gap-4">
++            <div class="pescalead-pipeline__stack flex flex-col gap-4">
+                 @include('admin::leads.index.kanban.toolbar')
+ 
+                 {!! view_render_event('admin.leads.index.kanban.content.before') !!}
+ 
+-                <div class="flex gap-2.5 overflow-x-auto max-h-[calc(100vh-300px)]">
++                <div class="pescalead-pipeline__board flex gap-2.5 overflow-x-auto max-h-[calc(100vh-300px)]">
+                     <!-- Stage Cards -->
+                     <div
+-                        class="flex min-w-[275px] max-w-[275px] flex-col gap-1 rounded-lg border border-gray-300 bg-white dark:border-gray-800 dark:bg-gray-900"
++                        class="pescalead-pipeline__column flex min-w-[275px] max-w-[275px] flex-col gap-1 rounded-lg border border-gray-300 bg-white dark:border-gray-800 dark:bg-gray-900"
+                         v-for="(stage, index) in stageLeads"
+                     >
+                         {!! view_render_event('admin.leads.index.kanban.content.stage.header.before') !!}
+ 
+                         <!-- Stage Header -->
+-                        <div class="flex flex-col px-2 py-3">
++                        <div class="pescalead-pipeline__stage-heading flex flex-col px-2 py-3">
+                             <!-- Stage Title and Action -->
+                             <div class="flex items-center justify-between">
+                                 <span class="text-xs font-medium dark:text-white">
+@@ -47,6 +47,8 @@
+                                     <a
+                                         :href="'{{ route('admin.leads.create') }}' + '?stage_id=' + stage.id"
+                                         class="icon-add cursor-pointer rounded p-1 text-lg text-gray-600 transition-all hover:bg-gray-200 hover:text-gray-800 dark:text-gray-600 dark:hover:bg-gray-800 dark:hover:text-white"
++                                        aria-label="{{ __('admin::app.leads.index.kanban.create-lead-btn') }}"
++                                        title="{{ __('admin::app.leads.index.kanban.create-lead-btn') }}"
+                                         target="_blank"
+                                     >
+                                     </a>
+@@ -63,7 +65,7 @@
+                                 <div class="h-1 w-36 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800">
+                                     <div
+                                         class="h-1 bg-green-500"
+-                                        :style="{ width: (stage.lead_value / totalStagesAmount) * 100 + '%' }"
++                                        :style="{ width: (totalStagesAmount > 0 ? (Number(stage.lead_value) / totalStagesAmount) * 100 : 0) + '%' }"
+                                     ></div>
+                                 </div>
+                             </div>
+@@ -75,8 +77,7 @@
+ 
+                         <!-- Draggable Stage Lead Cards -->
+                         <draggable
+-                            class="flex h-[calc(100vh-317px)] flex-col gap-2 overflow-y-auto p-2"
+-                            :class="{ 'justify-center': stage.leads.data.length === 0 }"
++                            class="pescalead-pipeline__cards flex h-[calc(100vh-317px)] flex-col gap-2 overflow-y-auto p-2"
+                             ghost-class="draggable-ghost"
+                             handle=".lead-item"
+                             v-bind="{animation: 200}"
+@@ -87,36 +88,9 @@
+                             @change="handleUpdate(stage, $event)"
+                         >
+                             <template #header>
+-                                <div
+-                                    class="flex flex-col items-center justify-center"
+-                                    v-if="! stage.leads.data.length"
+-                                >
+-                                    <img
+-                                        class="dark:mix-blend-exclusion dark:invert"
+-                                        src="{{ vite()->asset('images/empty-placeholders/pipedrive.svg') }}"
+-                                    >
+-
+-                                    <div class="flex flex-col items-center gap-4">
+-                                        <div class="flex flex-col items-center gap-2">
+-                                            <p class="!text-base font-semibold dark:text-white">
+-                                                @lang('admin::app.leads.index.kanban.empty-list')
+-                                            </p>
+-
+-                                            <p class="!text-sm text-gray-400 dark:text-gray-400">
+-                                                @lang('admin::app.leads.index.kanban.empty-list-description')
+-                                            </p>
+-                                        </div>
+-
+-                                        @if (bouncer()->hasPermission('leads.create'))
+-                                            <a
+-                                                :href="'{{ route('admin.leads.create') }}' + '?stage_id=' + stage.id"
+-                                                class="secondary-button"
+-                                            >
+-                                                @lang('admin::app.leads.index.kanban.create-lead-btn')
+-                                            </a>
+-                                        @endif
+-                                    </div>
+-                                </div>
++                                <p class="pescalead-pipeline__empty" v-if="! stage.leads.data.length">
++                                    @lang('admin::app.leads.index.kanban.empty-list')
++                                </p>
+                             </template>
+ 
+                             <!-- Lead Card -->
+--- a/packages/Webkul/Admin/src/Resources/views/leads/index/kanban/toolbar.blade.php
++++ b/packages/Webkul/Admin/src/Resources/views/leads/index/kanban/toolbar.blade.php
+@@ -1,6 +1,6 @@
+ {!! view_render_event('admin.leads.index.kanban.toolbar.before') !!}
+ 
+-<div class="flex justify-between gap-2 max-md:flex-wrap">
++<div class="pescalead-pipeline__toolbar flex justify-between gap-2 max-md:flex-wrap">
+     <div class="flex w-full items-center gap-x-1.5 max-md:justify-between">
+         {!! view_render_event('admin.leads.index.kanban.toolbar.search.before') !!}
+ 
+--- a/packages/Webkul/Admin/src/Resources/views/components/shimmer/leads/index/kanban.blade.php
++++ b/packages/Webkul/Admin/src/Resources/views/components/shimmer/leads/index/kanban.blade.php
+@@ -1,11 +1,11 @@
+ <x-admin::shimmer.leads.index.kanban.toolbar />
+ 
+-<div class="flex gap-2.5 overflow-x-auto max-h-[calc(100vh-300px)]">
++<div class="pescalead-pipeline__board flex gap-2.5 overflow-x-auto max-h-[calc(100vh-300px)]">
+     <!-- Stages -->
+     @for ($i = 1; $i <= 6; $i++)
+-        <div class="flex min-w-[275px] max-w-[275px] flex-col gap-1 rounded-lg border border-gray-300 bg-white dark:border-gray-800 dark:bg-gray-900">
++        <div class="pescalead-pipeline__column flex min-w-[275px] max-w-[275px] flex-col gap-1 rounded-lg border border-gray-300 bg-white dark:border-gray-800 dark:bg-gray-900">
+             <!-- Stage Header -->
+-            <div class="flex flex-col px-2 py-3">
++            <div class="pescalead-pipeline__stage-heading flex flex-col px-2 py-3">
+                 <div class="flex items-center justify-between">
+                     <div class="shimmer h-4 w-20"></div>
+                     <div class="shimmer h-[26px] w-[26px] rounded-md"></div>
+@@ -18,7 +18,7 @@
+             </div>
+ 
+             <!-- Stage Lead Cards -->
+-            <div class="flex h-[calc(100vh-317px)] flex-col gap-2 overflow-y-auto p-2">
++            <div class="pescalead-pipeline__cards flex h-[calc(100vh-317px)] flex-col gap-2 overflow-y-auto p-2">
+                 @for ($j = 1; $j <= 3; $j++)
+                     <!-- Card -->
+                     <div class="flex w-full flex-col gap-5 rounded-lg border p-2 dark:border-gray-800">
+--- a/packages/Webkul/Admin/src/Resources/views/components/shimmer/leads/index/kanban/toolbar.blade.php
++++ b/packages/Webkul/Admin/src/Resources/views/components/shimmer/leads/index/kanban/toolbar.blade.php
+@@ -1,4 +1,4 @@
+-<div class="flex justify-between gap-2 max-md:flex-wrap">
++<div class="pescalead-pipeline__toolbar flex justify-between gap-2 max-md:flex-wrap">
+     <div class="flex w-full items-center gap-x-1.5">
+         <div class="shimmer light-shimmer-bg h-[38px] w-[264px] rounded-md"></div>
+         <div class="shimmer light-shimmer-bg h-9 w-[62px] rounded-md"></div>
