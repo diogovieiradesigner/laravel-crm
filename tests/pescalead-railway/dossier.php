@@ -3,10 +3,12 @@
 use App\Support\PescaleadDossier as D;
 use Illuminate\Contracts\Console\Kernel;
 
+try {
 require '/var/www/html/vendor/autoload.php';
 $app = require '/var/www/html/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
-app('view')->addNamespace('admin', base_path('packages/Webkul/Admin/src/Resources/views'));
+$viewRoot = '/var/www/html/packages/Webkul/Admin/src/Resources/views';
+app('view')->getFinder()->addNamespace('admin', $viewRoot);
 function check(bool $condition, string $message): void {
     if (!$condition) throw new RuntimeException($message);
 }
@@ -28,7 +30,7 @@ check(D::linkIcon('https://wa.me.example.test/123') === 'website', 'Do not recog
 $closed=$render('lost');
 check(str_contains($closed,'DM Instagram · histórico') && !str_contains($closed,'DM Instagram · rascunho para revisão'), 'Closed lead cannot show an outreach draft');
 $compiler = app('blade.compiler');
-$viewPath = app('view.finder')->find('admin::leads.view');
+$viewPath = $viewRoot.'/leads/view.blade.php';
 $file = file_get_contents($viewPath);
 $compiled = $compiler->compileString($file);
 token_get_all($compiled, TOKEN_PARSE);
@@ -41,9 +43,13 @@ try {
 } catch (ParseError $e) {
     echo "Regressão 500 reproduzida no Blade antigo e corrigida no atual\n";
 }
-$leadSource = file_get_contents(app('view.finder')->find('admin::leads.view'));
-$activitySource = file_get_contents(app('view.finder')->find('admin::components.activities.index'));
+$leadSource = $file;
+$activitySource = file_get_contents($viewRoot.'/components/activities/index.blade.php');
 check(str_contains($leadSource, ':compact-navigation=') && str_contains($leadSource, 'pl-dossier-left'), 'Compact layout must be opt-in on the imported lead view');
 check(str_contains($activitySource, "['description', 'all', 'note']") && str_contains($activitySource, 'overflowTabs') && str_contains($activitySource, 'v-else'), 'Keep three primary tabs, a secondary menu and the normal timeline');
 token_get_all($compiler->compileString($activitySource), TOKEN_PARSE);
 echo "Ficha: Blade renderizado, dados escapados, abas e mensagem conferidos\n";
+} catch (Throwable $e) {
+    fwrite(STDERR, (string) $e . PHP_EOL);
+    exit(1);
+}
