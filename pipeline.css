@@ -146,6 +146,7 @@ html.dark .pescalead-pipeline .lead-item {
 }
 
 /* Ficha Pescalead: the imported dossier is read-only, not a second editor. */
+.pl-dossier-host { min-width:0; max-width:100%; }
 .pl-dossier {
     --pl-panel: #fff;
     --pl-line: #dde2e8;
@@ -196,4 +197,4 @@ html.dark .pl-dossier {
 .pl-dossier__history,.pl-dossier__sources { list-style:disc; margin:.4rem 0 0; padding-left:1.15rem; }
 .pl-dossier__history li + li,.pl-dossier__sources li + li { margin-top:.32rem; }
 @container (min-width: 26rem) { .pl-dossier__facts { grid-template-columns: repeat(2,minmax(0,1fr)); } }
-@container (min-width: 52rem) { .pl-dossier__body { grid-template-columns: minmax(0,1.85fr) minmax(0,1fr); } }
+@container (min-width: 46rem) { .pl-dossier__body { grid-template-columns: minmax(0,1.85fr) minmax(0,1fr); } }
