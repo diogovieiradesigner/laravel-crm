@@ -269,8 +269,58 @@ index 5989b43..11bf8a6 100644
              'emails' => $this->emails,
              'contact_numbers' => $this->contact_numbers,
              'organization' => $this->organization ? new OrganizationResource($this->organization) : null,
+diff --git a/packages/Webkul/Admin/src/Resources/views/components/activities/actions/activity.blade.php b/packages/Webkul/Admin/src/Resources/views/components/activities/actions/activity.blade.php
+index bcb7ace..05a9140 100644
+--- a/packages/Webkul/Admin/src/Resources/views/components/activities/actions/activity.blade.php
++++ b/packages/Webkul/Admin/src/Resources/views/components/activities/actions/activity.blade.php
+@@ -1,6 +1,7 @@
+ @props([
+     'entity' => null,
+     'entityControlName' => null,
++    'allowLunch' => true,
+ ])
+ 
+ <!-- Activity Button -->
+@@ -25,6 +26,7 @@ class="flex h-[74px] w-[84px] flex-col items-center justify-center gap-1 rounded
+         ref="actionComponent"
+         :entity="{{ json_encode($entity) }}"
+         entity-control-name="{{ $entityControlName }}"
++        :allow-lunch="{{ $allowLunch ? 'true' : 'false' }}"
+     ></v-activity>
+ 
+     {!! view_render_event('admin.components.activities.actions.activity.after') !!}
+@@ -65,7 +67,7 @@ class="flex h-[74px] w-[84px] flex-col items-center justify-center gap-1 rounded
+ 
+                                     <x-admin::dropdown.menu.item
+                                         ::class="{ 'bg-gray-100 dark:bg-gray-950': selectedType.value === type.value }"
+-                                        v-for="type in availableTypes"
++                                        v-for="type in selectableTypes"
+                                         @click="selectedType = type"
+                                     >
+                                         @{{ type.label }}
+@@ -218,6 +220,7 @@ class="primary-button"
+                     default: () => {}
+                 },
+ 
++                allowLunch: {type: Boolean, default: true},
+                 entityControlName: {
+                     type: String,
+                     required: true,
+@@ -249,6 +252,12 @@ class="primary-button"
+                 }
+             },
+ 
++            computed: {
++                selectableTypes() {
++                    return this.availableTypes.filter(type => this.allowLunch || type.value !== 'lunch');
++                },
++            },
++
+             methods: {
+                 openModal(type) {
+                     this.$refs.activityModal.open();
 diff --git a/packages/Webkul/Admin/src/Resources/views/components/activities/index.blade.php b/packages/Webkul/Admin/src/Resources/views/components/activities/index.blade.php
-index ca9e067..1dfb379 100644
+index ca9e067..e408f1c 100644
 --- a/packages/Webkul/Admin/src/Resources/views/components/activities/index.blade.php
 +++ b/packages/Webkul/Admin/src/Resources/views/components/activities/index.blade.php
 @@ -4,6 +4,7 @@
@@ -289,7 +339,7 @@ index ca9e067..1dfb379 100644
      @if($types):types='@json($types)'@endif
      @if($extraTypes):extra-types='@json($extraTypes)'@endif
      ref="activities"
-@@ -40,11 +42,29 @@
+@@ -40,11 +42,31 @@
              {!! view_render_event('admin.components.activities.content.before') !!}
  
              <div class="rounded-md border border-gray-300 bg-white dark:border-gray-800 dark:bg-gray-900">
@@ -300,17 +350,19 @@ index ca9e067..1dfb379 100644
 +                        :aria-pressed="selectedType === type.name"
 +                        @click="onTabChange(type.name)"
 +                    >@{{ type.label }}</button>
-+                    <details v-if="overflowTabs.length" ref="overflowMenu" class="pl-compact-tabs__more" @keydown.escape="closeOverflow(true)">
-+                        <summary :class="{ 'is-selected': overflowSelection }">
++                    <div v-if="overflowTabs.length" class="pl-compact-tabs__more" @keydown.escape="closeOverflow(true)">
++                        <button ref="overflowToggle" type="button" class="pl-compact-tabs__toggle"
++                            :class="{ 'is-selected': overflowSelection }" :aria-expanded="overflowOpen"
++                            aria-label="Mais" @click="overflowOpen = !overflowOpen">
 +                            Mais<span v-if="overflowSelection"> · @{{ overflowSelection.label }}</span>
-+                        </summary>
-+                        <div class="pl-compact-tabs__menu">
++                        </button>
++                        <div v-show="overflowOpen" class="pl-compact-tabs__menu">
 +                            <button v-for="type in overflowTabs" :key="type.name" type="button"
 +                                :aria-pressed="selectedType === type.name"
-+                                @click="onTabChange(type.name); closeOverflow(true)"
++                                @click="onTabChange(type.name)"
 +                            >@{{ type.label }}</button>
 +                        </div>
-+                    </details>
++                    </div>
 +                </div>
 +                <div v-else class="flex flex-wrap gap-2 border-b border-gray-300 dark:border-gray-800">
                      {!! view_render_event('admin.components.activities.content.types.before') !!}
@@ -321,7 +373,7 @@ index ca9e067..1dfb379 100644
                          class="cursor-pointer px-3 py-2.5 text-sm font-medium dark:text-white"
                          :class="{'border-brandColor border-b-2 !text-brandColor transition': selectedType == type.name }"
                          @click="onTabChange(type.name)"
-@@ -444,6 +464,11 @@ class="animate-spin text-2xl icon-resetting"
+@@ -444,6 +466,11 @@ class="animate-spin text-2xl icon-resetting"
                      ],
                  },
  
@@ -333,12 +385,37 @@ index ca9e067..1dfb379 100644
                  extraTypes: {
                      type: Array,
                      default: [],
-@@ -538,6 +563,25 @@ class="animate-spin text-2xl icon-resetting"
+@@ -465,6 +492,7 @@ class="animate-spin text-2xl icon-resetting"
+                     lastPage: 1,
+ 
+                     selectedType: this.activeType,
++                    overflowOpen: false,
+ 
+                     typeClasses: {
+                         email: 'icon-mail bg-green-200 text-green-900 dark:!text-green-900',
+@@ -478,6 +506,12 @@ class="animate-spin text-2xl icon-resetting"
+                     },
+ 
+                     typeIllustrations: {
++                        interactions: {
++                            image: "{{ vite()->asset('images/empty-placeholders/meetings.svg') }}",
++                            title: 'Nenhuma reunião ou chamada',
++                            description: 'Reuniões e chamadas registradas nesta oportunidade aparecem aqui.',
++                        },
++
+                         all: {
+                             image: "{{ vite()->asset('images/empty-placeholders/activities.svg') }}",
+                             title: "{{ trans('admin::app.components.activities.index.empty-placeholders.all.title') }}",
+@@ -538,6 +572,29 @@ class="animate-spin text-2xl icon-resetting"
              },
  
              computed: {
 +                availableTabs() {
-+                    return [...(this.types || []), ...(this.extraTypes || [])];
++                    const tabs = [...(this.types || []), ...(this.extraTypes || [])];
++                    if (!this.compactNavigation) return tabs;
++
++                    return tabs.filter(type => !['meeting', 'lunch', 'system'].includes(type.name))
++                        .map(type => type.name === 'call' ? {name: 'interactions', label: 'Reuniões e chamadas'} : type);
 +                },
 +
 +                primaryTabs() {
@@ -359,7 +436,7 @@ index ca9e067..1dfb379 100644
                  /**
                   * Filtering and pagination now happen server-side, so the loaded
                   * pages already contain only the selected type.
-@@ -548,12 +592,8 @@ class="animate-spin text-2xl icon-resetting"
+@@ -548,12 +605,9 @@ class="animate-spin text-2xl icon-resetting"
              },
  
              mounted() {
@@ -369,26 +446,36 @@ index ca9e067..1dfb379 100644
 -                    this.extraTypes.forEach(type => {
 -                        this.types.push(type);
 -                    });
++                this.selectedType = this.normalizeTab(this.activeType);
 +                if (!this.compactNavigation || !this.extraTypes.some(type => type.name === this.selectedType)) {
 +                    this.get();
                  }
  
                  this.$emitter.on('on-activity-added', (activity) => this.activities.unshift(activity));
-@@ -566,6 +606,14 @@ class="animate-spin text-2xl icon-resetting"
+@@ -566,7 +620,23 @@ class="animate-spin text-2xl icon-resetting"
              },
  
              methods: {
++                normalizeTab(name) {
++                    if (!this.compactNavigation) return name;
++
++                    const aliases = {call: 'interactions', meeting: 'interactions', system: 'all', lunch: 'all', products: 'commercial', quotes: 'commercial'};
++                    const target = Object.hasOwn(aliases, name) ? aliases[name] : name;
++
++                    return this.availableTabs.some(tab => tab.name === target) ? target : 'all';
++                },
++
 +                closeOverflow(restoreFocus) {
-+                    const menu = this.$refs.overflowMenu;
-+                    if (menu?.open) {
-+                        menu.open = false;
-+                        if (restoreFocus) menu.querySelector('summary')?.focus();
-+                    }
++                    if (!this.overflowOpen) return;
++                    this.overflowOpen = false;
++                    if (restoreFocus) this.$refs.overflowToggle?.focus();
 +                },
 +
                  onTabChange(tabName) {
++                    this.closeOverflow(false);
                      this.selectedType = tabName;
  
+                     // Update URL query parameter to persist tab selection
 diff --git a/packages/Webkul/Admin/src/Resources/views/leads/index/kanban.blade.php b/packages/Webkul/Admin/src/Resources/views/leads/index/kanban.blade.php
 index 142a5c6..386f5bb 100644
 --- a/packages/Webkul/Admin/src/Resources/views/leads/index/kanban.blade.php
@@ -452,7 +539,7 @@ index 142a5c6..386f5bb 100644
                                  {!! view_render_event('admin.leads.index.kanban.content.stage.body.card.after') !!}
                              </template>
 diff --git a/packages/Webkul/Admin/src/Resources/views/leads/view.blade.php b/packages/Webkul/Admin/src/Resources/views/leads/view.blade.php
-index 4f7b96b..ba78c26 100644
+index 4f7b96b..1ba87dd 100644
 --- a/packages/Webkul/Admin/src/Resources/views/leads/view.blade.php
 +++ b/packages/Webkul/Admin/src/Resources/views/leads/view.blade.php
 @@ -1,3 +1,6 @@
@@ -480,7 +567,15 @@ index 4f7b96b..ba78c26 100644
                      {!! view_render_event('admin.leads.view.actions.before', ['lead' => $lead]) !!}
  
                      @if (bouncer()->hasPermission('mail.compose'))
-@@ -101,7 +104,7 @@
+@@ -81,6 +84,7 @@
+                         <!-- Activity Action -->
+                         <x-admin::activities.actions.activity
+                             :entity="$lead"
++                            :allow-lunch="false"
+                             entity-control-name="lead_id"
+                         />
+                     @endif
+@@ -101,7 +105,7 @@
          {!! view_render_event('admin.leads.view.right.before', ['lead' => $lead]) !!}
  
          <!-- Right Panel -->
@@ -489,20 +584,41 @@ index 4f7b96b..ba78c26 100644
              <!-- Stages Navigation -->
              @include ('admin::leads.view.stages')
  
-@@ -111,9 +114,10 @@
+@@ -111,28 +115,33 @@
              <x-admin::activities
                  :endpoint="route('admin.leads.activities.index', $lead->id)"
                  :email-detach-endpoint="route('admin.leads.emails.detach', $lead->id)"
 -                :activeType="request()->query('tab') ?? (request()->query('from') === 'quotes' ? 'quotes' : 'all')"
-+                :compact-navigation="(bool) $pescaleadDossier"
-+                :activeType="request()->query('tab') ?? (request()->query('from') === 'quotes' ? 'quotes' : ($pescaleadDossier ? 'description' : 'all'))"
++                :compact-navigation="true"
++                :activeType="request()->query('tab') ?? (request()->query('from') === 'quotes' ? 'commercial' : ($pescaleadDossier ? 'description' : 'all'))"
                  :extra-types="[
 -                    ['name' => 'description', 'label' => trans('admin::app.leads.view.tabs.description')],
+-                    ['name' => 'products', 'label' => trans('admin::app.leads.view.tabs.products')],
+-                    ['name' => 'quotes', 'label' => trans('admin::app.leads.view.tabs.quotes')],
 +                    ['name' => 'description', 'label' => $pescaleadDossier ? 'Ficha Pescalead' : trans('admin::app.leads.view.tabs.description')],
-                     ['name' => 'products', 'label' => trans('admin::app.leads.view.tabs.products')],
-                     ['name' => 'quotes', 'label' => trans('admin::app.leads.view.tabs.quotes')],
++                    ['name' => 'commercial', 'label' => 'Produtos e cotações'],
                  ]"
-@@ -130,9 +134,11 @@
+             >
+-                <!-- Products -->
+-                <x-slot:products>
+-                    @include ('admin::leads.view.products')
+-                </x-slot>
+-
+-                <!-- Quotes -->
+-                <x-slot:quotes>
+-                    @include ('admin::leads.view.quotes')
++                <x-slot:commercial>
++                    <section class="pl-commercial-section" aria-label="Produtos">
++                        <h2>@lang('admin::app.leads.view.tabs.products')</h2>
++                        @include ('admin::leads.view.products')
++                    </section>
++                    @if (bouncer()->hasPermission('quotes'))
++                        <section class="pl-commercial-section" aria-label="Cotações">
++                            <h2>@lang('admin::app.leads.view.tabs.quotes')</h2>
++                            @include ('admin::leads.view.quotes')
++                        </section>
++                    @endif
+                 </x-slot>
  
                  <!-- Description -->
                  <x-slot:description>
@@ -698,6 +814,21 @@ index 0000000..61564c0
 +            <circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2M12 3.4c2.4 2.4 3.6 5.3 3.6 8.6s-1.2 6.2-3.6 8.6c-2.4-2.4-3.6-5.3-3.6-8.6S9.6 5.8 12 3.4z"/>
 +    @endif
 +</svg>
+diff --git a/packages/Webkul/Admin/src/Traits/HandlesActivityTimeline.php b/packages/Webkul/Admin/src/Traits/HandlesActivityTimeline.php
+index 48422bc..481375a 100644
+--- a/packages/Webkul/Admin/src/Traits/HandlesActivityTimeline.php
++++ b/packages/Webkul/Admin/src/Traits/HandlesActivityTimeline.php
+@@ -119,8 +119,9 @@ protected function timelineReferences($id, string $type)
+                 ->join($pivot['table'], 'activities.id', '=', $pivot['table'].'.activity_id')
+                 ->where($pivot['table'].'.'.$pivot['foreign'], $id)
+                 ->when($type === 'planned', fn ($query) => $query->where('activities.is_done', 0))
++                ->when($type === 'interactions', fn ($query) => $query->whereIn('activities.type', ['call', 'meeting']))
+                 ->when(
+-                    ! in_array($type, ['all', 'planned'], true),
++                    ! in_array($type, ['all', 'planned', 'interactions'], true),
+                     fn ($query) => $query->where('activities.type', $type)
+                 )
+                 ->select('activities.id as ref_id', 'activities.created_at', DB::raw("'activity' as source"));
 diff --git a/packages/Webkul/Contact/src/Repositories/PersonRepository.php b/packages/Webkul/Contact/src/Repositories/PersonRepository.php
 index 4fdb05d..1ec5a95 100644
 --- a/packages/Webkul/Contact/src/Repositories/PersonRepository.php

@@ -35,3 +35,4 @@ run php /pilot/pilot.php check-photo-write
 dossier_output=$(run php /pilot/dossier.php)
 printf '%s\n' "$dossier_output"
 grep -Fq 'Ficha: Blade renderizado' <<< "$dossier_output"
+node tests/pescalead-railway/grouped-tabs.cjs --docker

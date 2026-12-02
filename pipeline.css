@@ -147,7 +147,7 @@ html.dark .pescalead-pipeline .lead-item {
 
 /* Ficha Pescalead: the imported dossier is read-only, not a second editor. */
 .pl-dossier-host { min-width:0; max-width:100%; }
-.pl-dossier-host,.pl-dossier-left,.pescalead-pipeline {
+.pl-dossier-host,.pl-dossier-left,.pescalead-pipeline,.pl-compact-tabs {
     --pl-base: #fff;
     --pl-panel: #fff;
     --pl-line: #d9e0e8;
@@ -157,7 +157,7 @@ html.dark .pescalead-pipeline .lead-item {
     --pl-accent: #0059b8;
     --pl-dossier-bg: #fff;
 }
-html.dark :is(.pl-dossier-host,.pl-dossier-left,.pescalead-pipeline) {
+html.dark :is(.pl-dossier-host,.pl-dossier-left,.pescalead-pipeline,.pl-compact-tabs) {
     --pl-base: #09090e;
     --pl-panel: #16161f;
     --pl-line: #2a2e3e;
@@ -220,15 +220,14 @@ html.dark :is(.pl-dossier-host,.pl-dossier-left,.pescalead-pipeline) {
 .pl-dossier-actions > div > button { width:100%; height:auto; min-height:44px; flex-direction:row; gap:.375rem; padding:.28rem .4rem; font-size:.75rem; border-radius:.4rem; }
 .pl-dossier-actions > div > button > span { font-size:1em; line-height:1; }
 .pl-compact-tabs { position:relative; z-index:2; display:flex; flex-wrap:wrap; align-items:center; gap:.2rem .35rem; padding:.25rem .7rem; border-bottom:1px solid var(--pl-line); }
-.pl-compact-tabs > button,.pl-compact-tabs__more > summary { min-height:44px; padding:.47rem .68rem; border:0; border-bottom:2px solid transparent; color:inherit; font-size:.8125rem; font-weight:650; cursor:pointer; }
-.pl-compact-tabs > button[aria-pressed="true"],.pl-compact-tabs__more > summary.is-selected { color:var(--pl-accent); border-bottom-color:currentColor; }
-.pl-compact-tabs__more > summary { display:flex; align-items:center; gap:.2rem; list-style:none; }
-.pl-compact-tabs__more > summary::-webkit-details-marker { display:none; }
-.pl-compact-tabs__more > summary::after { content:'▾'; margin-left:.25rem; }
+.pl-compact-tabs > button,.pl-compact-tabs__toggle { min-height:44px; padding:.47rem .68rem; border:0; border-bottom:2px solid transparent; color:inherit; font-size:.8125rem; font-weight:650; cursor:pointer; }
+.pl-compact-tabs > button[aria-pressed="true"],.pl-compact-tabs__toggle.is-selected { color:var(--pl-accent); border-bottom-color:currentColor; }
+.pl-compact-tabs__toggle { display:flex; align-items:center; gap:.2rem; list-style:none; }
+.pl-compact-tabs__toggle::after { content:'▾'; margin-left:.25rem; }
 .pl-compact-tabs__menu { position:absolute; z-index:10; top:calc(100% + .25rem); inset-inline-end:.4rem; min-width:min(13rem,calc(100% - .8rem)); max-width:calc(100% - .8rem); display:grid; padding:.25rem; border:1px solid var(--pl-line); border-radius:.55rem; background:var(--pl-panel); box-shadow:0 6px 18px #0002; }
 .pl-compact-tabs__menu > button { min-height:44px; padding:.35rem .58rem; border-radius:.32rem; font-size:.8125rem; text-align:start; }
 .pl-compact-tabs__menu > button:is(:hover,[aria-pressed="true"]) { background:var(--pl-soft); }
-.pl-compact-tabs :is(button,summary):focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
+.pl-compact-tabs button:focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
 
 .pl-dossier-host [class~="!bg-green-500"]:not([class~="!bg-red-500"]) { background:#0169d9 !important; color:#fff !important; }
 .pl-dossier-host [class~="!bg-green-500"]:not([class~="!bg-red-500"])::after,
@@ -254,3 +253,6 @@ html.dark :is(.pl-dossier-host,.pl-dossier-left,.pescalead-pipeline) {
 .pl-card-links a { display:inline-grid; place-items:center; width:1.9rem; height:1.9rem; border:1px solid var(--pl-line); border-radius:.4rem; color:var(--pl-accent); background:var(--pl-panel); }
 .pl-card-links a:is(:hover,:focus-visible) { border-color:var(--pl-accent); background:var(--pl-soft); }
 .pl-card-links a:focus-visible,.pl-card-open:focus-visible { outline:2px solid var(--pl-accent); outline-offset:1px; }
+
+.pl-commercial-section + .pl-commercial-section { border-top:1px solid var(--pl-line,#d9e0e8); }
+.pl-commercial-section > h2 { padding:.9rem .85rem 0; font-size:.95rem; font-weight:700; }

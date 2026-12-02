@@ -62,6 +62,34 @@ check($card['pescalead_links'] === ['instagram'=>'https://www.instagram.com/synt
 check(!str_contains(json_encode($card, JSON_THROW_ON_ERROR), D::MARKER) && !isset($card['description']), 'Do not put the raw description in the Kanban response');
 $leadModel->description = 'Lead comum';
 check(!(new \Webkul\Admin\Http\Resources\LeadResource($leadModel))->resolve($request)['pescalead_links'], 'No shortcuts without a source');
+$db = \Illuminate\Support\Facades\DB::class;
+$timeline = new class {
+    use \Webkul\Admin\Traits\HandlesActivityTimeline;
+    protected function timelinePivot(): array { return ['table'=>'lead_activities','foreign'=>'lead_id']; }
+    public function rows(string $type, int $page = 1) { return $this->timelineReferences(1, $type)->paginate(10, ['*'], 'page', $page); }
+};
+$db::beginTransaction();
+try {
+    $recorded = [];
+    foreach (array_merge(array_fill(0, 6, ['call','meeting']), [['system','lunch','note']]) as $types) {
+        foreach ($types as $type) {
+            $id = $db::table('activities')->insertGetId(['type'=>$type,'user_id'=>1,'created_at'=>'2026-01-01 00:00:00']);
+            $db::table('lead_activities')->insert(['activity_id'=>$id,'lead_id'=>1]);
+            $recorded[$type][] = $id;
+        }
+    }
+    $page1 = $timeline->rows('interactions'); $page2 = $timeline->rows('interactions', 2);
+    $actual = $page1->getCollection()->concat($page2->getCollection())->pluck('ref_id')->map(fn ($id)=>(int)$id)->all();
+    $expected = array_merge($recorded['call'], $recorded['meeting']); rsort($expected);
+    check($page1->total() === 12 && $page1->count() === 10 && $page2->count() === 2 && $actual === $expected, 'Paginate meetings and calls together in chronological order');
+    $historyIds = $timeline->rows('all')->getCollection()->pluck('ref_id')->map(fn ($id)=>(int)$id)->all();
+    check(in_array($recorded['system'][0], $historyIds, true) && in_array($recorded['lunch'][0], $historyIds, true) && in_array($recorded['note'][0], $historyIds, true), 'Preserve audit and existing activity types in the general timeline');
+} finally {
+    $db::rollBack();
+}
+$activityForm = file_get_contents($viewRoot.'/components/activities/actions/activity.blade.php');
+token_get_all($compiler->compileString($activityForm), TOKEN_PARSE);
+echo "Atividades: consultas agrupadas, paginadas e sem perda de histórico\n";
 echo "Ficha: Blade renderizado, dados escapados, abas e mensagem conferidos\n";
 echo "Kanban: atalhos separados e dados mínimos conferidos\n";
 } catch (Throwable $e) {
