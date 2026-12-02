@@ -1,9 +1,9 @@
 diff --git a/app/Support/PescaleadDossier.php b/app/Support/PescaleadDossier.php
 new file mode 100644
-index 0000000..e38a1cb
+index 0000000..7a26893
 --- /dev/null
 +++ b/app/Support/PescaleadDossier.php
-@@ -0,0 +1,80 @@
+@@ -0,0 +1,116 @@
 +<?php
 +
 +namespace App\Support;
@@ -62,6 +62,42 @@ index 0000000..e38a1cb
 +    public static function obj(mixed $value): array
 +    {
 +        return is_array($value) ? $value : [];
++    }
++
++    public function channelLinks(): array
++    {
++        $l = $this->data['lead'];
++        $h = $this->data['acompanhamento'];
++        $list = [self::class, 'obj'];
++        $text = [self::class, 'text'];
++        $link = [self::class, 'link'];
++        $linkIcon = [self::class, 'linkIcon'];
++        $sources = self::obj($l['fontes'] ?? null);
++        $shortcuts = array_filter(['instagram' => $link($l['instagram'] ?? null), 'website' => $link($l['site'] ?? null)]);
++        foreach ($sources as $source) {
++            if ($sourceUrl = $link($list($source)['url'] ?? null)) {
++                $kind = $linkIcon($sourceUrl);
++                if (in_array($kind, ['whatsapp','maps','linkedin'], true) && !isset($shortcuts[$kind])) {
++                    $shortcuts[$kind] = $sourceUrl;
++                }
++            }
++        }
++        foreach (['maps' => 'maps', 'linkedin' => 'linkedin', 'previa' => 'previa_url'] as $kind => $field) {
++            if ($sourceUrl = $link($l[$field] ?? null)) $shortcuts[$kind] = $sourceUrl;
++        }
++        $wa = $l['whatsapp'] ?? '';
++        $waValue = is_array($wa) ? $text($wa['numero'] ?? '') : $text($wa);
++        if (($waUrl = $link($waValue)) && $linkIcon($waUrl) === 'whatsapp') {
++            $shortcuts['whatsapp'] = $waUrl;
++        } elseif (preg_match('/^55[1-9]{2}(?:[2-5]\d{7}|9\d{8})$/', $digits = preg_replace('/\D/', '', $waValue))) {
++            $shortcuts['whatsapp'] = 'https://wa.me/'.$digits;
++        }
++        if (($h['whatsapp_verificacao']['estado'] ?? null) === 'indisponivel') unset($shortcuts['whatsapp']);
++        $phone = $text($l['fixo'] ?? '');
++        if (preg_match('/^\+?[0-9]{8,15}$/', $tel = preg_replace('/[^+0-9]/', '', $phone))) $shortcuts['phone'] = 'tel:'.$tel;
++        $mail = $text($l['email'] ?? '');
++        if (filter_var($mail, FILTER_VALIDATE_EMAIL)) $shortcuts['email'] = 'mailto:'.$mail;
++        return $shortcuts;
 +    }
 +
 +    public function dmState(?string $stage): string
@@ -197,6 +233,26 @@ index 5218a4f..798a232 100755
  
          $data = request()->all();
  
+diff --git a/packages/Webkul/Admin/src/Http/Resources/LeadResource.php b/packages/Webkul/Admin/src/Http/Resources/LeadResource.php
+index 81fe04c..530a04d 100644
+--- a/packages/Webkul/Admin/src/Http/Resources/LeadResource.php
++++ b/packages/Webkul/Admin/src/Http/Resources/LeadResource.php
+@@ -2,6 +2,7 @@
+ 
+ namespace Webkul\Admin\Http\Resources;
+ 
++use App\Support\PescaleadDossier;
+ use Illuminate\Http\Request;
+ use Illuminate\Http\Resources\Json\JsonResource;
+ 
+@@ -17,6 +18,7 @@ public function toArray($request)
+     {
+         return [
+             'id' => $this->id,
++            'pescalead_links' => $this->when($request->routeIs('admin.leads.get'), fn () => PescaleadDossier::fromDescription($this->description, $this->title)?->channelLinks()),
+             'title' => $this->title,
+             'lead_value' => $this->lead_value,
+             'formatted_lead_value' => core()->formatBasePrice($this->lead_value),
 diff --git a/packages/Webkul/Admin/src/Http/Resources/PersonResource.php b/packages/Webkul/Admin/src/Http/Resources/PersonResource.php
 index 5989b43..11bf8a6 100644
 --- a/packages/Webkul/Admin/src/Http/Resources/PersonResource.php
@@ -334,10 +390,30 @@ index ca9e067..1dfb379 100644
                      this.selectedType = tabName;
  
 diff --git a/packages/Webkul/Admin/src/Resources/views/leads/index/kanban.blade.php b/packages/Webkul/Admin/src/Resources/views/leads/index/kanban.blade.php
-index 142a5c6..fafe90b 100644
+index 142a5c6..386f5bb 100644
 --- a/packages/Webkul/Admin/src/Resources/views/leads/index/kanban.blade.php
 +++ b/packages/Webkul/Admin/src/Resources/views/leads/index/kanban.blade.php
-@@ -109,7 +109,20 @@ class="lead-item flex cursor-pointer flex-col gap-5 rounded-lg border border-gra
+@@ -79,7 +79,7 @@ class="h-1 bg-green-500"
+                         <draggable
+                             class="pescalead-pipeline__cards flex h-[calc(100vh-317px)] flex-col gap-2 overflow-y-auto p-2"
+                             ghost-class="draggable-ghost"
+-                            handle=".lead-item"
++                            handle=".pl-card-open"
+                             v-bind="{animation: 200}"
+                             :list="stage.leads.data"
+                             item-key="id"
+@@ -97,8 +97,9 @@ class="pescalead-pipeline__cards flex h-[calc(100vh-317px)] flex-col gap-2 overf
+                             <template #item="{ element, index }">
+                                 {!! view_render_event('admin.leads.index.kanban.content.stage.body.card.before') !!}
+ 
++                                <article class="lead-item flex flex-col rounded-lg border border-gray-300 bg-white p-2 dark:border-gray-400 dark:bg-gray-400">
+                                 <a
+-                                    class="lead-item flex cursor-pointer flex-col gap-5 rounded-lg border border-gray-300 shadow-xl shadow-slate-200 bg-gray-100 p-2 dark:border-gray-400 dark:bg-gray-400"
++                                    class="pl-card-open flex min-w-0 cursor-pointer flex-col gap-2"
+                                     :href="'{{ route('admin.leads.view', 'replaceId') }}'.replace('replaceId', element.id)"
+                                 >
+                                     {!! view_render_event('admin.leads.index.kanban.content.stage.body.card.header.before') !!}
+@@ -109,7 +110,20 @@ class="lead-item flex cursor-pointer flex-col gap-5 rounded-lg border border-gra
                                              class="flex items-center gap-1"
                                              v-if="cardFields.contactPerson"
                                          >
@@ -359,6 +435,22 @@ index 142a5c6..fafe90b 100644
  
                                              <div class="flex flex-col gap-0.5">
                                                  <span class="text-xs font-medium">
+@@ -200,6 +214,15 @@ class="rounded-xl bg-gray-200 px-2 py-1 text-xs font-medium dark:bg-gray-800"
+                                         </template>
+                                     </div>
+                                 </a>
++                                    <nav v-if="element.pescalead_links && Object.keys(element.pescalead_links).length" class="pl-card-links" aria-label="Links do lead">
++                                        @foreach (['instagram'=>'Instagram','website'=>'Site','whatsapp'=>'WhatsApp','maps'=>'Google Maps','linkedin'=>'LinkedIn','previa'=>'Prévia do site','phone'=>'Telefone','email'=>'E-mail'] as $kind => $label)
++                                            <a v-if="element.pescalead_links.{{ $kind }}" :href="element.pescalead_links.{{ $kind }}"
++                                                aria-label="{{ $label }}" title="{{ $label }}" draggable="false"
++                                                @if (!in_array($kind, ['phone','email'], true)) target="_blank" rel="noopener noreferrer" @endif
++                                            >@include('admin::leads.view.pescalead-link-icon', ['icon' => $kind === 'previa' ? 'external' : $kind])</a>
++                                        @endforeach
++                                    </nav>
++                                </article>
+ 
+                                 {!! view_render_event('admin.leads.index.kanban.content.stage.body.card.after') !!}
+                             </template>
 diff --git a/packages/Webkul/Admin/src/Resources/views/leads/view.blade.php b/packages/Webkul/Admin/src/Resources/views/leads/view.blade.php
 index 4f7b96b..ba78c26 100644
 --- a/packages/Webkul/Admin/src/Resources/views/leads/view.blade.php
@@ -427,10 +519,10 @@ index 4f7b96b..ba78c26 100644
  
 diff --git a/packages/Webkul/Admin/src/Resources/views/leads/view/pescalead-dossier.blade.php b/packages/Webkul/Admin/src/Resources/views/leads/view/pescalead-dossier.blade.php
 new file mode 100644
-index 0000000..7c34029
+index 0000000..ac4dddb
 --- /dev/null
 +++ b/packages/Webkul/Admin/src/Resources/views/leads/view/pescalead-dossier.blade.php
-@@ -0,0 +1,162 @@
+@@ -0,0 +1,139 @@
 +@php
 +    $d = $dossier->data;
 +    $l = $d['lead'];
@@ -455,30 +547,7 @@ index 0000000..7c34029
 +    $igDate = $text($ig['verificado_em'] ?? $ig['observado_em'] ?? null);
 +    $sources = $list($l['fontes'] ?? null);
 +    $linkIcon = [\App\Support\PescaleadDossier::class, 'linkIcon'];
-+    $shortcuts = [];
-+    foreach ($sources as $source) {
-+        if ($sourceUrl = $link($list($source)['url'] ?? null)) {
-+            $kind = $linkIcon($sourceUrl);
-+            if (in_array($kind, ['whatsapp','maps','linkedin'], true) && !isset($shortcuts[$kind])) {
-+                $shortcuts[$kind] = $sourceUrl;
-+            }
-+        }
-+    }
-+    foreach (['maps' => 'maps', 'linkedin' => 'linkedin', 'previa' => 'previa_url'] as $kind => $field) {
-+        if ($sourceUrl = $link($l[$field] ?? null)) $shortcuts[$kind] = $sourceUrl;
-+    }
-+    $wa = $l['whatsapp'] ?? '';
-+    $waValue = is_array($wa) ? $text($wa['numero'] ?? '') : $text($wa);
-+    if (($waUrl = $link($waValue)) && $linkIcon($waUrl) === 'whatsapp') {
-+        $shortcuts['whatsapp'] = $waUrl;
-+    } elseif (preg_match('/^55[1-9]{2}(?:[2-5]\d{7}|9\d{8})$/', $digits = preg_replace('/\D/', '', $waValue))) {
-+        $shortcuts['whatsapp'] = 'https://wa.me/'.$digits;
-+    }
-+    if (($h['whatsapp_verificacao']['estado'] ?? null) === 'indisponivel') unset($shortcuts['whatsapp']);
-+    $phone = $text($l['fixo'] ?? '');
-+    if (preg_match('/^\+?[0-9]{8,15}$/', $tel = preg_replace('/[^+0-9]/', '', $phone))) $shortcuts['phone'] = 'tel:'.$tel;
-+    $mail = $text($l['email'] ?? '');
-+    if (filter_var($mail, FILTER_VALIDATE_EMAIL)) $shortcuts['email'] = 'mailto:'.$mail;
++    $shortcuts = array_diff_key($dossier->channelLinks(), ['instagram' => true, 'website' => true]);
 +    $contactName = $text($l['nome'] ?? null);
 +    $company = $text($l['empresa'] ?? null);
 +    $identity = ['Empresa' => $company !== $contactName ? $company : '', 'Segmento' => $l['segmento'] ?? '', 'Nicho' => $l['nicho'] ?? '', 'Cidade' => $l['cidade'] ?? '', 'CNPJ' => $l['cnpj'] ?? '', 'Telefone' => $l['fixo'] ?? '', 'E-mail' => $l['email'] ?? ''];

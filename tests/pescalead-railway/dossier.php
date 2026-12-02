@@ -48,7 +48,22 @@ $activitySource = file_get_contents($viewRoot.'/components/activities/index.blad
 check(str_contains($leadSource, ':compact-navigation=') && str_contains($leadSource, 'pl-dossier-left'), 'Compact layout must be opt-in on the imported lead view');
 check(str_contains($activitySource, "['description', 'all', 'note']") && str_contains($activitySource, 'overflowTabs') && str_contains($activitySource, 'v-else'), 'Keep three primary tabs, a secondary menu and the normal timeline');
 token_get_all($compiler->compileString($activitySource), TOKEN_PARSE);
+$board = file_get_contents($viewRoot.'/leads/index/kanban.blade.php');
+$compiledBoard = $compiler->compileString($board);
+token_get_all($compiledBoard, TOKEN_PARSE);
+check(str_contains($board, 'handle=".pl-card-open"') && preg_match('/<\/a>\s*<nav[^>]*class="pl-card-links"/', $board) === 1, 'Card links must be separate from the draggable opportunity link');
+$leadModel = \Webkul\Lead\Models\Lead::findOrFail(1);
+$leadModel->title = '[PL:78] Test board';
+$leadModel->description = $raw;
+$request = \Illuminate\Http\Request::create('/admin/leads/get');
+$request->setRouteResolver(fn () => (new \Illuminate\Routing\Route(['GET'], 'admin/leads/get', fn () => null))->name('admin.leads.get'));
+$card = (new \Webkul\Admin\Http\Resources\LeadResource($leadModel))->resolve($request);
+check($card['pescalead_links'] === ['instagram'=>'https://www.instagram.com/synthetic_a/', 'website'=>'https://example.test/site','whatsapp'=>'https://wa.me/5511912345678','maps'=>'https://maps.app.goo.gl/teste'], 'Kanban returns only confirmed channel destinations from the dossier');
+check(!str_contains(json_encode($card, JSON_THROW_ON_ERROR), D::MARKER) && !isset($card['description']), 'Do not put the raw description in the Kanban response');
+$leadModel->description = 'Lead comum';
+check(!(new \Webkul\Admin\Http\Resources\LeadResource($leadModel))->resolve($request)['pescalead_links'], 'No shortcuts without a source');
 echo "Ficha: Blade renderizado, dados escapados, abas e mensagem conferidos\n";
+echo "Kanban: atalhos separados e dados mínimos conferidos\n";
 } catch (Throwable $e) {
     fwrite(STDERR, (string) $e . PHP_EOL);
     exit(1);

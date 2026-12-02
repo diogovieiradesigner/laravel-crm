@@ -147,7 +147,17 @@ html.dark .pescalead-pipeline .lead-item {
 
 /* Ficha Pescalead: the imported dossier is read-only, not a second editor. */
 .pl-dossier-host { min-width:0; max-width:100%; }
-.pl-dossier-host,.pl-dossier-left {
+.pl-dossier-host,.pl-dossier-left,.pescalead-pipeline {
+    --pl-base: #fff;
+    --pl-panel: #fff;
+    --pl-line: #d9e0e8;
+    --pl-fg: #111;
+    --pl-muted: #424b57;
+    --pl-soft: #edf5ff;
+    --pl-accent: #0059b8;
+    --pl-dossier-bg: #fff;
+}
+html.dark :is(.pl-dossier-host,.pl-dossier-left,.pescalead-pipeline) {
     --pl-base: #09090e;
     --pl-panel: #16161f;
     --pl-line: #2a2e3e;
@@ -155,18 +165,17 @@ html.dark .pescalead-pipeline .lead-item {
     --pl-muted: #a4abc0;
     --pl-soft: #122137;
     --pl-accent: #71c8ff;
+    --pl-dossier-bg: linear-gradient(145deg,#101828,var(--pl-base) 18rem);
 }
 .pl-compact-tabs {
     background:var(--pl-base) !important;
     border-color:var(--pl-line) !important;
     color:var(--pl-fg);
-    color-scheme:dark;
     border-radius:.5rem .5rem 0 0;
 }
 .pl-dossier {
-    background: linear-gradient(145deg,#101828,var(--pl-base) 18rem);
+    background: var(--pl-dossier-bg);
     border-radius: 0 0 .5rem .5rem;
-    color-scheme: dark;
     color: var(--pl-fg);
     padding: clamp(.75rem, 1.8vw, 1.25rem);
     container-type: inline-size;
@@ -224,8 +233,8 @@ html.dark .pescalead-pipeline .lead-item {
 .pl-dossier-host [class~="!bg-green-500"]:not([class~="!bg-red-500"]) { background:#0169d9 !important; color:#fff !important; }
 .pl-dossier-host [class~="!bg-green-500"]:not([class~="!bg-red-500"])::after,
 .pl-dossier-host [class~="!bg-green-500"]:not([class~="!bg-red-500"])[class~="rtl:before:bg-green-500"]:dir(rtl)::before { background:#0169d9; }
-.pl-dossier-actions > div > button { background: #122137; color: #71c8ff; border:1px solid #274569; }
-.pl-dossier-actions > div > button:hover { background:#193355; color:#b2e3ff; }
+.pl-dossier-actions > div > button { background:var(--pl-panel); color:var(--pl-fg); border:1px solid var(--pl-line); }
+.pl-dossier-actions > div > button:hover { background:var(--pl-soft); color:var(--pl-accent); }
 .pl-dossier-actions > div > button > span { color:inherit; }
 .pl-dossier__label.pl-channel-label,.pl-dossier__fact .pl-fact-link { display:flex; align-items:center; gap:.45rem; }
 .pl-link-icon { flex:none; width:1.05rem; height:1.05rem; }
@@ -239,3 +248,9 @@ html.dark .pescalead-pipeline .lead-item {
 .pl-source-link strong,.pl-source-link small { display:block; }
 .pl-source-link small { color:var(--pl-muted); font-size:.72rem; }
 .pl-dossier :is(.pl-channel-links a,.pl-source-link):is(:hover,:focus-visible) { border-color:#0169d9; background:var(--pl-soft); }
+
+.pescalead-pipeline .pl-card-open { min-width:0; color:inherit; overflow-wrap:anywhere; }
+.pl-card-links { display:flex; align-items:center; flex-wrap:wrap; gap:.25rem; }
+.pl-card-links a { display:inline-grid; place-items:center; width:1.9rem; height:1.9rem; border:1px solid var(--pl-line); border-radius:.4rem; color:var(--pl-accent); background:var(--pl-panel); }
+.pl-card-links a:is(:hover,:focus-visible) { border-color:var(--pl-accent); background:var(--pl-soft); }
+.pl-card-links a:focus-visible,.pl-card-open:focus-visible { outline:2px solid var(--pl-accent); outline-offset:1px; }
