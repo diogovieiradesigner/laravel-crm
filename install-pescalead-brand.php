@@ -6,7 +6,7 @@ const ADMIN_VIEWS = 'packages/Webkul/Admin/src/Resources/views/';
 
 function copyBrandFile(string $filename, string $destination): void
 {
-    if (!copy(BRAND.$filename, $destination)) {
+    if (! copy(BRAND.$filename, $destination)) {
         throw new RuntimeException("Could not install the Pesca Lead asset {$filename}.");
     }
 }
@@ -22,7 +22,7 @@ $images = [
 ];
 foreach ($images as $original => $brand) {
     $entry = 'src/Resources/assets/images/'.$original;
-    if (!isset($manifest[$entry]['file'])) {
+    if (! isset($manifest[$entry]['file'])) {
         throw new RuntimeException("The Krayin Vite asset {$entry} no longer exists.");
     }
 

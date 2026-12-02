@@ -11,7 +11,9 @@ $app->make(Kernel::class)->bootstrap();
 
 function need(bool $ok, string $what): void
 {
-    if (! $ok) throw new RuntimeException($what);
+    if (! $ok) {
+        throw new RuntimeException($what);
+    }
 }
 function leads(): array
 {
@@ -29,19 +31,23 @@ function load(string $key): array
 $photo = 'https://scontent.cdninstagram.com/synthetic-pilot.jpg';
 $mode = $argv[1];
 if ($mode === 'seed') {
-    DB::table('lead_pipelines')->insert(['id'=>2, 'name'=>'Synthetic pilot', 'rotten_days'=>30]);
-    foreach ([21,22,23] as $id) DB::table('lead_pipeline_stages')->insert(['id'=>$id,'code'=>'pilot-'.$id,'name'=>'Pilot '.$id,'lead_pipeline_id'=>2]);
-    DB::table('persons')->insert(['id'=>31,'name'=>'@synthetic_existing','unique_id'=>'1','emails'=>'[]','user_id'=>1]);
-    foreach ([1,2,3] as $id) DB::table('leads')->insert(['id'=>$id,'title'=>'[PL:'.$id.'] Keep title','description'=>'Keep description','lead_pipeline_id'=>2,'lead_pipeline_stage_id'=>20+$id,'person_id'=>$id===1?31:null,'user_id'=>1,'updated_at'=>'2025-01-01 12:00:00']);
+    DB::table('lead_pipelines')->insert(['id' => 2, 'name' => 'Synthetic pilot', 'rotten_days' => 30]);
+    foreach ([21, 22, 23] as $id) {
+        DB::table('lead_pipeline_stages')->insert(['id' => $id, 'code' => 'pilot-'.$id, 'name' => 'Pilot '.$id, 'lead_pipeline_id' => 2]);
+    }
+    DB::table('persons')->insert(['id' => 31, 'name' => '@synthetic_existing', 'unique_id' => '1', 'emails' => '[]', 'user_id' => 1]);
+    foreach ([1, 2, 3] as $id) {
+        DB::table('leads')->insert(['id' => $id, 'title' => '[PL:'.$id.'] Keep title', 'description' => 'Keep description', 'lead_pipeline_id' => 2, 'lead_pipeline_stage_id' => 20 + $id, 'person_id' => $id === 1 ? 31 : null, 'user_id' => 1, 'updated_at' => '2025-01-01 12:00:00']);
+    }
     save('pilot-before', leads());
     $rows = [
-        ['lead_id'=>1,'source_id'=>1,'handle'=>'synthetic_existing'],
-        ['lead_id'=>2,'source_id'=>2,'handle'=>'synthetic_new_a','photo'=>['handle'=>'synthetic_new_a','url'=>$photo]],
-        ['lead_id'=>3,'source_id'=>3,'handle'=>'synthetic_new_b'],
+        ['lead_id' => 1, 'source_id' => 1, 'handle' => 'synthetic_existing'],
+        ['lead_id' => 2, 'source_id' => 2, 'handle' => 'synthetic_new_a', 'photo' => ['handle' => 'synthetic_new_a', 'url' => $photo]],
+        ['lead_id' => 3, 'source_id' => 3, 'handle' => 'synthetic_new_b'],
     ];
     save('pilot', $rows);
-    $conflict=$rows;
-    $conflict[0]['handle']='unrelated_handle';
+    $conflict = $rows;
+    $conflict[0]['handle'] = 'unrelated_handle';
     save('pilot-conflict', $conflict);
     exit(0);
 }
@@ -58,13 +64,16 @@ if ($mode === 'check-dry') {
     foreach ($records as $i => $row) {
         unset($row['person_id'], $before[$i]['person_id']);
         need($row === $before[$i], 'Opportunity content, stage or timestamps changed');
-        $person=Person::findOrFail($records[$i]['person_id']);
+        $person = Person::findOrFail($records[$i]['person_id']);
         need(empty($person->emails) && empty($person->contact_numbers), 'Invented phone/email');
-        $resource=(new PersonResource($person))->toArray(null);
+        $resource = (new PersonResource($person))->toArray(null);
         need($resource['name'] === '@'.load('pilot')[$i]['handle'], 'Wrong card name');
-        need($resource['pescalead_instagram_photo'] === ($i===1 ? $photo : null), 'Wrong card avatar payload');
+        need($resource['pescalead_instagram_photo'] === ($i === 1 ? $photo : null), 'Wrong card avatar payload');
     }
-    if ($mode === 'check-first') save('pilot-first', [$records,$actual]);
-    else need([$records,$actual] === load('pilot-first'), 'Second run or conflict changed data');
+    if ($mode === 'check-first') {
+        save('pilot-first', [$records, $actual]);
+    } else {
+        need([$records, $actual] === load('pilot-first'), 'Second run or conflict changed data');
+    }
 }
 echo "Pilot $mode passed\n";

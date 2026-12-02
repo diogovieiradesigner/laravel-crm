@@ -37,7 +37,7 @@ if ((int) $lock->acquired !== 1) {
 }
 
 try {
-    $exit = Artisan::call('migrate', ['--force' => true], new ConsoleOutput());
+    $exit = Artisan::call('migrate', ['--force' => true], new ConsoleOutput);
     if ($exit !== 0) {
         throw new RuntimeException('Krayin migrations failed.');
     }
