@@ -29,6 +29,7 @@ COPY bootstrap.php start.sh /usr/local/share/krayin/
 COPY dark-theme.css pipeline.css install-dark-theme.php pipeline.patch /usr/local/share/krayin/
 COPY install-pescalead-brand.php brand.patch profile-menu.patch /usr/local/share/krayin/
 COPY pescalead-brand/ /usr/local/share/krayin/pescalead-brand/
+COPY instagram-profile.patch /usr/local/share/krayin/
 RUN a2dismod mpm_event mpm_worker \
     && a2enmod mpm_prefork \
     && apache2ctl -t \
@@ -36,6 +37,9 @@ RUN a2dismod mpm_event mpm_worker \
     && patch -p1 < /usr/local/share/krayin/pipeline.patch \
     && patch -p1 < /usr/local/share/krayin/brand.patch \
     && patch -p1 < /usr/local/share/krayin/profile-menu.patch \
+    && patch -p1 < /usr/local/share/krayin/instagram-profile.patch \
+    && php tests/pescalead-profile.php \
+    && php -l routes/pescalead-instagram.php \
     && php /usr/local/share/krayin/install-pescalead-brand.php \
     && php /usr/local/share/krayin/install-dark-theme.php \
     && sh -n /usr/local/share/krayin/start.sh

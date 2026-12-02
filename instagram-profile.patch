@@ -1,0 +1,238 @@
+diff --git a/app/Support/PescaleadProfile.php b/app/Support/PescaleadProfile.php
+new file mode 100644
+index 0000000..088a535
+--- /dev/null
++++ b/app/Support/PescaleadProfile.php
+@@ -0,0 +1,41 @@
++<?php
++
++namespace App\Support;
++
++final class PescaleadProfile
++{
++    public static function handle(mixed $value): ?string
++    {
++        if (! is_string($value) || ! preg_match('/\A@?([a-z0-9_][a-z0-9_.]{0,29})\z/i', trim($value), $match)) {
++            return null;
++        }
++
++        return strtolower($match[1]);
++    }
++
++    public static function key(string $handle): string
++    {
++        return 'pescalead:instagram:'.$handle;
++    }
++
++    public static function photo(string $handle, mixed $evidence): ?string
++    {
++        if (! is_array($evidence) || self::handle($evidence['handle'] ?? null) !== $handle) {
++            return null;
++        }
++
++        $url = $evidence['url'] ?? null;
++        if (! is_string($url) || strlen($url) > 4096 || ! filter_var($url, FILTER_VALIDATE_URL)) {
++            return null;
++        }
++
++        $p = parse_url($url);
++        $host = strtolower($p['host'] ?? '');
++        if (($p['scheme'] ?? '') !== 'https' || isset($p['user']) || isset($p['pass']) || isset($p['port']) || isset($p['fragment'])
++            || ! preg_match('/\A[a-z0-9.-]+\.(?:cdninstagram\.com|fbcdn\.net)\z/', $host)) {
++            return null;
++        }
++
++        return $url;
++    }
++}
+diff --git a/database/migrations/2026_12_02_160000_add_pescalead_instagram_photo_to_persons.php b/database/migrations/2026_12_02_160000_add_pescalead_instagram_photo_to_persons.php
+new file mode 100644
+index 0000000..a6ab2dc
+--- /dev/null
++++ b/database/migrations/2026_12_02_160000_add_pescalead_instagram_photo_to_persons.php
+@@ -0,0 +1,22 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration {
++    public function up(): void
++    {
++        Schema::table('persons', function (Blueprint $table) {
++            $table->text('pescalead_instagram_photo')->nullable();
++            $table->string('pescalead_instagram_photo_handle', 30)->nullable();
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::table('persons', function (Blueprint $table) {
++            $table->dropColumn(['pescalead_instagram_photo', 'pescalead_instagram_photo_handle']);
++        });
++    }
++};
+diff --git a/packages/Webkul/Admin/src/Http/Resources/PersonResource.php b/packages/Webkul/Admin/src/Http/Resources/PersonResource.php
+index 5989b43..11bf8a6 100644
+--- a/packages/Webkul/Admin/src/Http/Resources/PersonResource.php
++++ b/packages/Webkul/Admin/src/Http/Resources/PersonResource.php
+@@ -18,6 +18,11 @@ public function toArray($request)
+         return [
+             'id' => $this->id,
+             'name' => $this->name,
++            'pescalead_instagram_photo' => ($handle = \App\Support\PescaleadProfile::handle($this->name)) && str_starts_with($this->name, '@')
++                ? \App\Support\PescaleadProfile::photo($handle, [
++                    'handle' => $this->pescalead_instagram_photo_handle,
++                    'url' => $this->pescalead_instagram_photo,
++                ]) : null,
+             'emails' => $this->emails,
+             'contact_numbers' => $this->contact_numbers,
+             'organization' => $this->organization ? new OrganizationResource($this->organization) : null,
+diff --git a/packages/Webkul/Admin/src/Resources/views/leads/index/kanban.blade.php b/packages/Webkul/Admin/src/Resources/views/leads/index/kanban.blade.php
+index 142a5c6..fafe90b 100644
+--- a/packages/Webkul/Admin/src/Resources/views/leads/index/kanban.blade.php
++++ b/packages/Webkul/Admin/src/Resources/views/leads/index/kanban.blade.php
+@@ -109,7 +109,20 @@ class="lead-item flex cursor-pointer flex-col gap-5 rounded-lg border border-gra
+                                             class="flex items-center gap-1"
+                                             v-if="cardFields.contactPerson"
+                                         >
+-                                            <x-admin::avatar ::name="element.person ? element.person.name : 'Unknown'" />
++                                            <span class="relative inline-flex shrink-0" aria-hidden="true">
++                                                <x-admin::avatar ::name="element.person ? element.person.name : 'Unknown'" />
++                                                <img
++                                                    v-if="element.person?.pescalead_instagram_photo"
++                                                    :key="element.person.pescalead_instagram_photo"
++                                                    :src="element.person.pescalead_instagram_photo"
++                                                    alt=""
++                                                    loading="lazy"
++                                                    referrerpolicy="no-referrer"
++                                                    style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;visibility:hidden"
++                                                    v-on:load="$event.target.style.visibility = 'visible'"
++                                                    v-on:error="$event.target.style.visibility = 'hidden'"
++                                                />
++                                            </span>
+ 
+                                             <div class="flex flex-col gap-0.5">
+                                                 <span class="text-xs font-medium">
+diff --git a/packages/Webkul/Contact/src/Repositories/PersonRepository.php b/packages/Webkul/Contact/src/Repositories/PersonRepository.php
+index 4fdb05d..1ec5a95 100644
+--- a/packages/Webkul/Contact/src/Repositories/PersonRepository.php
++++ b/packages/Webkul/Contact/src/Repositories/PersonRepository.php
+@@ -184,6 +184,14 @@ private function sanitizeRequestedPersonData(array $data): array
+             }
+         }
+ 
++        $name = $data['name'] ?? '';
++        if (is_string($name) && str_starts_with(trim($name), '@') && empty($data['emails'][0]['value']) && empty($data['contact_numbers'])) {
++            if ($handle = \App\Support\PescaleadProfile::handle($name)) {
++                $data['name'] = '@'.$handle;
++                $data['unique_id'] = \App\Support\PescaleadProfile::key($handle);
++            }
++        }
++
+         return $data;
+     }
+ }
+diff --git a/routes/console.php b/routes/console.php
+index 796d7f8..a223ace 100644
+--- a/routes/console.php
++++ b/routes/console.php
+@@ -20,3 +20,5 @@
+ })->purpose('Display an inspiring quote');
+ 
+ Schedule::command('inbound-emails:process')->everyFiveMinutes();
++
++require __DIR__.'/pescalead-instagram.php';
+diff --git a/routes/pescalead-instagram.php b/routes/pescalead-instagram.php
+new file mode 100644
+index 0000000..874b5e4
+--- /dev/null
++++ b/routes/pescalead-instagram.php
+@@ -0,0 +1,68 @@
++<?php
++
++use App\Support\PescaleadProfile as Profile;
++use Illuminate\Support\Facades\Artisan;
++use Illuminate\Support\Facades\DB;
++use Webkul\Contact\Repositories\PersonRepository;
++
++Artisan::command('pescalead:instagram {arquivo} {--apply}', function (PersonRepository $people) {
++    $path = $this->argument('arquivo');
++    $raw = $path === '-' ? stream_get_contents(STDIN, 4_000_001) : file_get_contents($path, false, null, 0, 4_000_001);
++    if ($raw === false || strlen($raw) > 4_000_000) {
++        throw new RuntimeException('Manifesto indisponível ou grande demais.');
++    }
++    $rows = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
++    if (! is_array($rows) || ! array_is_list($rows) || ! $rows || count($rows) > 700) {
++        throw new RuntimeException('Esperada lista de 1 a 700 perfis.');
++    }
++    $seen = $handles = [];
++    foreach ($rows as $r) {
++        $handle = Profile::handle($r['handle'] ?? null);
++        if (! $handle || ! is_int($r['lead_id'] ?? null) || $r['lead_id'] < 1 || ! is_int($r['source_id'] ?? null) || $r['source_id'] < 1
++            || isset($seen[$r['lead_id']]) || isset($handles[$handle]) || (isset($r['photo']) && ! Profile::photo($handle, $r['photo']))) {
++            throw new RuntimeException('Manifesto contém identidade duplicada ou inválida.');
++        }
++        $seen[$r['lead_id']] = true;
++        $handles[$handle] = true;
++    }
++    $apply = $this->option('apply');
++    $result = DB::transaction(function () use ($rows, $people, $apply) {
++        $result = [];
++        foreach ($rows as $r) {
++            $handle = Profile::handle($r['handle']);
++            $name = '@'.$handle;
++            $key = Profile::key($handle);
++            $photo = Profile::photo($handle, $r['photo'] ?? null);
++            $lead = DB::table('leads')->where('id', $r['lead_id'])->lockForUpdate()->first();
++            if (! $lead || (int) $lead->lead_pipeline_id !== 2 || ! str_starts_with($lead->title, '[PL:'.$r['source_id'].'] ')) {
++                throw new RuntimeException('Oportunidade fora da migração: '.$r['lead_id']);
++            }
++            $candidates = DB::table('persons')->where(function ($q) use ($key, $name) {
++                $q->where('unique_id', $key)->orWhereRaw('LOWER(name) = ?', [$name]);
++            })->lockForUpdate()->get();
++            if ($candidates->count() > 1 || ($lead->person_id !== null && (int) ($candidates->first()->id ?? 0) !== (int) $lead->person_id)) {
++                throw new RuntimeException('Vínculo existente ou contato ambíguo: '.$lead->id);
++            }
++            $person = $candidates->first();
++            if ($person && (\App\Support\PescaleadProfile::handle($person->name) !== $handle || ! str_starts_with($person->name, '@'))) {
++                throw new RuntimeException('Contato existente não corresponde ao perfil: '.$lead->id);
++            }
++            $pid = $person->id ?? null;
++            $mode = $lead->person_id !== null ? 'mantido' : ($pid ? 'reaproveitado' : 'criado');
++            if ($apply) {
++                if (! $pid) {
++                    $pid = $people->create(['entity_type'=>'persons', 'name'=>$name, 'emails'=>[], 'contact_numbers'=>[], 'user_id'=>$lead->user_id])->id;
++                }
++                if ($photo && (($person->pescalead_instagram_photo ?? null) !== $photo || ($person->pescalead_instagram_photo_handle ?? null) !== $handle)) {
++                    DB::table('persons')->where('id', $pid)->update(['pescalead_instagram_photo'=>$photo, 'pescalead_instagram_photo_handle'=>$handle]);
++                }
++                if ($lead->person_id === null && DB::table('leads')->where('id',$lead->id)->whereNull('person_id')->update(['person_id'=>$pid]) !== 1) {
++                    throw new RuntimeException('O vínculo mudou durante a execução.');
++                }
++            }
++            $result[] = ['lead_id'=>$lead->id, 'stage_id'=>$lead->lead_pipeline_stage_id, 'person_id'=>$pid, 'acao'=>$mode, 'foto_confirmada'=>$photo !== null];
++        }
++        return $result;
++    }, 3);
++    $this->line(json_encode(['aplicado'=>$apply,'registros'=>$result], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
++})->purpose('Vincula perfis confirmados do Instagram sem criar telefone ou e-mail fictício');
+diff --git a/tests/pescalead-profile.php b/tests/pescalead-profile.php
+new file mode 100644
+index 0000000..7db8a86
+--- /dev/null
++++ b/tests/pescalead-profile.php
+@@ -0,0 +1,12 @@
++<?php
++require __DIR__.'/../app/Support/PescaleadProfile.php';
++use App\Support\PescaleadProfile as P;
++function check($ok) { if (!$ok) throw new RuntimeException('Falha de regressão'); }
++check(P::handle('@ALFA.1') === 'alfa.1');
++check(P::handle('https://instagram.com/alfa') === null);
++check(P::key('alfa') !== P::key('beta'));
++check(P::photo('alfa', ['handle'=>'beta','url'=>'https://scontent.cdninstagram.com/a.jpg']) === null);
++check(P::photo('alfa', ['handle'=>'ALFA','url'=>'https://scontent.cdninstagram.com/a.jpg']) === 'https://scontent.cdninstagram.com/a.jpg');
++check(P::photo('alfa', ['handle'=>'alfa','url'=>'https://cdninstagram.com.evil.test/a.jpg']) === null);
++check(P::photo('alfa', ['handle'=>'alfa','url'=>'https://scontent.cdninstagram.com:123/a.jpg']) === null);
++echo "7 verificações de perfil passaram\n";
