@@ -1,9 +1,9 @@
 diff --git a/app/Support/PescaleadDossier.php b/app/Support/PescaleadDossier.php
 new file mode 100644
-index 0000000..fecb520
+index 0000000..e38a1cb
 --- /dev/null
 +++ b/app/Support/PescaleadDossier.php
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,80 @@
 +<?php
 +
 +namespace App\Support;
@@ -39,6 +39,19 @@ index 0000000..fecb520
 +        $parts = parse_url($value);
 +        return !empty($parts['host']) && in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)
 +            && !isset($parts['user']) && !isset($parts['pass']) ? $value : null;
++    }
++
++    public static function linkIcon(string $url): string
++    {
++        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
++        $path = (string) parse_url($url, PHP_URL_PATH);
++        return match (true) {
++            in_array($host, ['instagram.com','www.instagram.com'], true) => 'instagram',
++            in_array($host, ['wa.me','api.whatsapp.com','web.whatsapp.com','www.whatsapp.com'], true) => 'whatsapp',
++            $host === 'maps.app.goo.gl' || $host === 'maps.google.com' || (in_array($host, ['www.google.com','www.google.com.br','google.com','google.com.br'], true) && preg_match('#^/maps(?:/|$)#', $path)) => 'maps',
++            in_array($host, ['linkedin.com','www.linkedin.com','br.linkedin.com'], true) => 'linkedin',
++            default => 'website',
++        };
 +    }
 +
 +    public static function text(mixed $value): string
@@ -414,10 +427,10 @@ index 4f7b96b..ba78c26 100644
  
 diff --git a/packages/Webkul/Admin/src/Resources/views/leads/view/pescalead-dossier.blade.php b/packages/Webkul/Admin/src/Resources/views/leads/view/pescalead-dossier.blade.php
 new file mode 100644
-index 0000000..5685e1e
+index 0000000..7c34029
 --- /dev/null
 +++ b/packages/Webkul/Admin/src/Resources/views/leads/view/pescalead-dossier.blade.php
-@@ -0,0 +1,121 @@
+@@ -0,0 +1,162 @@
 +@php
 +    $d = $dossier->data;
 +    $l = $d['lead'];
@@ -441,6 +454,31 @@ index 0000000..5685e1e
 +    $following = is_numeric($ig['seguidores'] ?? null) ? number_format((float) $ig['seguidores'], 0, ',', '.') : null;
 +    $igDate = $text($ig['verificado_em'] ?? $ig['observado_em'] ?? null);
 +    $sources = $list($l['fontes'] ?? null);
++    $linkIcon = [\App\Support\PescaleadDossier::class, 'linkIcon'];
++    $shortcuts = [];
++    foreach ($sources as $source) {
++        if ($sourceUrl = $link($list($source)['url'] ?? null)) {
++            $kind = $linkIcon($sourceUrl);
++            if (in_array($kind, ['whatsapp','maps','linkedin'], true) && !isset($shortcuts[$kind])) {
++                $shortcuts[$kind] = $sourceUrl;
++            }
++        }
++    }
++    foreach (['maps' => 'maps', 'linkedin' => 'linkedin', 'previa' => 'previa_url'] as $kind => $field) {
++        if ($sourceUrl = $link($l[$field] ?? null)) $shortcuts[$kind] = $sourceUrl;
++    }
++    $wa = $l['whatsapp'] ?? '';
++    $waValue = is_array($wa) ? $text($wa['numero'] ?? '') : $text($wa);
++    if (($waUrl = $link($waValue)) && $linkIcon($waUrl) === 'whatsapp') {
++        $shortcuts['whatsapp'] = $waUrl;
++    } elseif (preg_match('/^55[1-9]{2}(?:[2-5]\d{7}|9\d{8})$/', $digits = preg_replace('/\D/', '', $waValue))) {
++        $shortcuts['whatsapp'] = 'https://wa.me/'.$digits;
++    }
++    if (($h['whatsapp_verificacao']['estado'] ?? null) === 'indisponivel') unset($shortcuts['whatsapp']);
++    $phone = $text($l['fixo'] ?? '');
++    if (preg_match('/^\+?[0-9]{8,15}$/', $tel = preg_replace('/[^+0-9]/', '', $phone))) $shortcuts['phone'] = 'tel:'.$tel;
++    $mail = $text($l['email'] ?? '');
++    if (filter_var($mail, FILTER_VALIDATE_EMAIL)) $shortcuts['email'] = 'mailto:'.$mail;
 +    $contactName = $text($l['nome'] ?? null);
 +    $company = $text($l['empresa'] ?? null);
 +    $identity = ['Empresa' => $company !== $contactName ? $company : '', 'Segmento' => $l['segmento'] ?? '', 'Nicho' => $l['nicho'] ?? '', 'Cidade' => $l['cidade'] ?? '', 'CNPJ' => $l['cnpj'] ?? '', 'Telefone' => $l['fixo'] ?? '', 'E-mail' => $l['email'] ?? ''];
@@ -458,16 +496,28 @@ index 0000000..5685e1e
 +
 +    <div class="pl-dossier__facts">
 +        <section class="pl-dossier__fact" aria-label="Instagram">
-+            <span class="pl-dossier__label">Instagram</span>
-+            @if ($profile)<a href="{{ $profile }}" target="_blank" rel="noopener noreferrer">{{ '@'.trim((string) parse_url($profile, PHP_URL_PATH), '/') }}</a>@else<p>Perfil não registrado</p>@endif
++            <span class="pl-dossier__label pl-channel-label">@include('admin::leads.view.pescalead-link-icon', ['icon' => 'instagram']) Instagram</span>
++            @if ($profile)<a href="{{ $profile }}" class="pl-fact-link" target="_blank" rel="noopener noreferrer">{{ '@'.trim((string) parse_url($profile, PHP_URL_PATH), '/') }} @include('admin::leads.view.pescalead-link-icon', ['icon' => 'external'])</a>@else<p>Perfil não registrado</p>@endif
 +            @if ($following !== null)<small>{{ $following }} seguidores @if($igDate) · {{ $igDate }} @endif</small>@endif
 +        </section>
 +        <section class="pl-dossier__fact" aria-label="Site">
-+            <span class="pl-dossier__label">Site</span>
-+            @if ($site)<a href="{{ $site }}" target="_blank" rel="noopener noreferrer">{{ parse_url($site, PHP_URL_HOST) }}</a>@else<p>Sem link confirmado</p>@endif
++            <span class="pl-dossier__label pl-channel-label">@include('admin::leads.view.pescalead-link-icon', ['icon' => 'website']) Site</span>
++            @if ($site)<a href="{{ $site }}" class="pl-fact-link" target="_blank" rel="noopener noreferrer">{{ parse_url($site, PHP_URL_HOST) }} @include('admin::leads.view.pescalead-link-icon', ['icon' => 'external'])</a>@else<p>Sem link confirmado</p>@endif
 +            @if ($siteStatus)<small>{{ $siteStatus }}</small>@endif
 +        </section>
 +    </div>
++
++    @if ($shortcuts)
++        <nav class="pl-channel-links" aria-label="Canais e links do lead">
++            @foreach (['whatsapp'=>'WhatsApp','maps'=>'Google Maps','linkedin'=>'LinkedIn','previa'=>'Prévia do site','phone'=>'Telefone','email'=>'E-mail'] as $kind => $label)
++                @if (!empty($shortcuts[$kind]))
++                    <a href="{{ $shortcuts[$kind] }}" @if(!in_array($kind,['phone','email'],true)) target="_blank" rel="noopener noreferrer" @endif>
++                        @include('admin::leads.view.pescalead-link-icon', ['icon' => $kind === 'previa' ? 'external' : $kind])<span>{{ $label }}</span>
++                    </a>
++                @endif
++            @endforeach
++        </nav>
++    @endif
 +
 +    <div class="pl-dossier__body">
 +        <div class="pl-dossier__main">
@@ -530,14 +580,18 @@ index 0000000..5685e1e
 +                <details class="pl-dossier__panel pl-dossier__details" open><summary>Fontes <span class="pl-dossier__badge">{{ count($sources) }}</span></summary>
 +                    <ul class="pl-dossier__sources">@foreach($sources as $source)
 +                        @php($source = $list($source))
-+                        @if ($url = $link($source['url'] ?? null))<li><a href="{{ $url }}" target="_blank" rel="noopener noreferrer">{{ $text($source['rotulo'] ?? null) ?: parse_url($url, PHP_URL_HOST) }}</a></li>
++                        @if ($url = $link($source['url'] ?? null))
++                            <li><a class="pl-source-link" href="{{ $url }}" target="_blank" rel="noopener noreferrer">
++                                @include('admin::leads.view.pescalead-link-icon', ['icon' => $linkIcon($url)])
++                                <span><strong>{{ $text($source['rotulo'] ?? null) ?: parse_url($url, PHP_URL_HOST) }}</strong><small>{{ preg_replace('/^www\./i', '', (string) parse_url($url, PHP_URL_HOST)) }}</small></span>
++                                @include('admin::leads.view.pescalead-link-icon', ['icon' => 'external'])
++                            </a></li>
 +                        @elseif ($text($source['rotulo'] ?? null))<li>{{ $text($source['rotulo']) }}</li>@endif
 +                    @endforeach</ul>
 +                </details>
 +            @endif
 +        </aside>
 +    </div>
-+    <details class="pl-dossier__panel pl-dossier__details pl-dossier__raw" data-pescalead-raw><summary>Registro original importado</summary><pre class="pl-dossier__pre">{{ $dossier->raw }}</pre></details>
 +</article>
 diff --git a/packages/Webkul/Admin/src/Resources/views/leads/view/pescalead-fields.blade.php b/packages/Webkul/Admin/src/Resources/views/leads/view/pescalead-fields.blade.php
 new file mode 100644
@@ -550,6 +604,31 @@ index 0000000..30593e0
 +        <div class="pl-dossier__item"><b>{{ $label }}</b><p>{{ $shown }}</p></div>
 +    @endif
 +@endforeach
+diff --git a/packages/Webkul/Admin/src/Resources/views/leads/view/pescalead-link-icon.blade.php b/packages/Webkul/Admin/src/Resources/views/leads/view/pescalead-link-icon.blade.php
+new file mode 100644
+index 0000000..61564c0
+--- /dev/null
++++ b/packages/Webkul/Admin/src/Resources/views/leads/view/pescalead-link-icon.blade.php
+@@ -0,0 +1,19 @@
++<svg class="pl-link-icon" data-link-icon="{{ $icon }}" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
++        @if ($icon === 'instagram')
++            <rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><path d="M16.7 7.3h.01"/>
++        @elseif ($icon === 'whatsapp')
++            <path d="M5 17.2 3.7 21l4-1.1a8.6 8.6 0 1 0-2.7-2.7Z"/><path d="M8.5 8c.4-.4.9-.3 1.1.2l.7 1.5-.8 1a6.2 6.2 0 0 0 3.2 3.2l1-.8 1.5.7c.5.2.6.7.2 1.1-.7.7-1.7.9-2.6.5a8.3 8.3 0 0 1-4.8-4.8c-.4-.9-.2-1.9.5-2.6Z"/>
++        @elseif ($icon === 'maps')
++            <path d="M12 20.8s6.6-5.9 6.6-11a6.6 6.6 0 0 0-13.2 0c0 5.1 6.6 11 6.6 11z"/><circle cx="12" cy="9.7" r="2.4"/>
++        @elseif ($icon === 'phone')
++            <path d="M5.2 4h3.1l1.5 3.9-2 1.5a12.3 12.3 0 0 0 6.8 6.8l1.5-2 3.9 1.5v3.1a1.9 1.9 0 0 1-2 1.9A16.3 16.3 0 0 1 3.3 6a1.9 1.9 0 0 1 1.9-2z"/>
++        @elseif ($icon === 'email')
++            <rect x="3.5" y="5.5" width="17" height="13" rx="2.6"/><path d="M4.4 7.6l7.6 5.6 7.6-5.6"/>
++        @elseif ($icon === 'external')
++            <path d="M7.5 16.5l9-9M9 7.5h7.5V15"/>
++        @elseif ($icon === 'linkedin')
++            <rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 10.5V16m0-8h.01m4 8v-5.5m0 1.5a2.4 2.4 0 0 1 4.5 1.2V16"/>
++        @else
++            <circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2M12 3.4c2.4 2.4 3.6 5.3 3.6 8.6s-1.2 6.2-3.6 8.6c-2.4-2.4-3.6-5.3-3.6-8.6S9.6 5.8 12 3.4z"/>
++    @endif
++</svg>
 diff --git a/packages/Webkul/Contact/src/Repositories/PersonRepository.php b/packages/Webkul/Contact/src/Repositories/PersonRepository.php
 index 4fdb05d..1ec5a95 100644
 --- a/packages/Webkul/Contact/src/Repositories/PersonRepository.php

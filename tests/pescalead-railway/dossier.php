@@ -11,6 +11,8 @@ function check(bool $condition, string $message): void {
 }
 $dm="Primeiro parágrafo.\n\nSegundo parágrafo.";
 $lead=['id'=>78,'nome'=>'Ficha <script>alert(1)</script> {{ 7 * 7 }}', 'site'=>'https://example.test/site', 'instagram'=>'https://www.instagram.com/synthetic_a/', 'instagram_dados'=>['seguidores'=>8541], 'diag_curto'=>'Diagnóstico original', 'fontes'=>[['rotulo'=>'Site do perfil','url'=>'https://example.test/prova'],['rotulo'=>'Link inseguro','url'=>'javascript:alert(1)']], 'auditoria_landing'=>['oferta'=>'Oferta de teste','post'=>['url'=>'https://www.instagram.com/p/Synthetic/','observacao'=>'Publicação verificada'],'dm'=>$dm, 'revisao_visual'=>['url'=>'https://example.test/avaliacao','observacao'=>'Teste visual']], 'oportunidade_comercial'=>['tipo'=>'Landing nova','proximo'=>'Próxima ação']];
+$lead['fontes'][] = ['rotulo'=>'Contato oficial','url'=>'https://wa.me/5511912345678'];
+$lead['fontes'][] = ['rotulo'=>'Localização','url'=>'https://maps.app.goo.gl/teste'];
 $history=['status'=>'Qualificado','hist'=>['Contato anterior para conferência']];
 $raw=D::MARKER."\n".json_encode(['lead'=>$lead,'acompanhamento'=>$history,'instagram_entregas'=>[]]);
 $d=D::fromDescription($raw,'[PL:78] Ficha');
@@ -18,7 +20,10 @@ $render=fn($stage)=>view('admin::leads.view.pescalead-dossier',['dossier'=>$d,'s
 $html=$render('prospect');
 foreach (['Oportunidade comercial','Parecer de landing page','Acompanhamento','Fontes','8.541','Diagnóstico original','Próxima ação','DM Instagram · rascunho para revisão','Contato anterior para conferência',$dm,'https://example.test/prova'] as $needle) check(str_contains($html,$needle), 'Missing UI section: '.$needle);
 check(str_contains($html,'v-pre') && str_contains($html,'&lt;script&gt;') && !str_contains($html,'<script>alert(1)</script>') && !str_contains($html,'href="javascript:'), 'Imported fields must render only as escaped text');
-check(preg_match('/<details[^>]*data-pescalead-raw[^>]*>/', $html, $m) && !preg_match('/\sopen(?:=|\s|>)/', $m[0]), 'Technical archive must start closed');
+check(!str_contains($html, 'Registro original importado') && !str_contains($html, D::MARKER) && $d->raw === $raw, 'Do not mount raw import in the interface; preserve the original');
+check(str_contains($html,'data-link-icon="instagram"') && str_contains($html,'data-link-icon="website"') && str_contains($html,'class="pl-source-link"'), 'Use visual link controls and leading icons');
+check(str_contains($html, 'class="pl-channel-links"') && substr_count($html, 'data-link-icon="whatsapp"') === 2 && substr_count($html, 'data-link-icon="maps"') === 2, 'Source-derived contact and map shortcuts render in both sections');
+check(D::linkIcon('https://wa.me.example.test/123') === 'website', 'Do not recognize impersonating hosts');
 $closed=$render('lost');
 check(str_contains($closed,'DM Instagram · histórico') && !str_contains($closed,'DM Instagram · rascunho para revisão'), 'Closed lead cannot show an outreach draft');
 $compiler = app('blade.compiler');
