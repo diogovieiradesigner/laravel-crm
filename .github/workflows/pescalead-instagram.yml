@@ -1,0 +1,18 @@
+name: Pesca Lead Instagram pilot
+on:
+  push:
+    branches: [pescalead-instagram-piloto]
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the Railway image
+        run: docker build -t pescalead-pilot:ci .
+      - name: Run pilot twice against an isolated MySQL database
+        run: bash tests/pescalead-railway/pilot.sh
