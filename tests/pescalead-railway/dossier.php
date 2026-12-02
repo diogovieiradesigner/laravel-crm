@@ -21,4 +21,18 @@ check(str_contains($html,'v-pre') && str_contains($html,'&lt;script&gt;') && !st
 check(preg_match('/<details[^>]*data-pescalead-raw[^>]*>/', $html, $m) && !preg_match('/\sopen(?:=|\s|>)/', $m[0]), 'Technical archive must start closed');
 $closed=$render('lost');
 check(str_contains($closed,'DM Instagram · histórico') && !str_contains($closed,'DM Instagram · rascunho para revisão'), 'Closed lead cannot show an outreach draft');
+$compiler = app('blade.compiler');
+$viewPath = app('view.finder')->find('admin::leads.view');
+$file = file_get_contents($viewPath);
+$compiled = $compiler->compileString($file);
+token_get_all($compiled, TOKEN_PARSE);
+check(str_contains($compiled, 'Ficha Pescalead'), 'Full lead view did not compile the dossier tab');
+$before = preg_replace('/@php\s+(\$pescaleadDossier = [^;]+);\s+@endphp/', '@php($1)', $file, 1, $replaced);
+check($replaced === 1, 'Regression fixture must reconstruct the former template');
+try {
+    token_get_all($compiler->compileString($before), TOKEN_PARSE);
+    throw new RuntimeException('Former template unexpectedly compiled');
+} catch (ParseError $e) {
+    echo "Regressão 500 reproduzida no Blade antigo e corrigida no atual\n";
+}
 echo "Ficha: Blade renderizado, dados escapados, abas e mensagem conferidos\n";
