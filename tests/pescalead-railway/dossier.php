@@ -6,6 +6,7 @@ use Illuminate\Contracts\Console\Kernel;
 require '/var/www/html/vendor/autoload.php';
 $app = require '/var/www/html/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
+app('view')->addNamespace('admin', base_path('packages/Webkul/Admin/src/Resources/views'));
 function check(bool $condition, string $message): void {
     if (!$condition) throw new RuntimeException($message);
 }
