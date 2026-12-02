@@ -1,0 +1,24 @@
+<?php
+
+use App\Support\PescaleadDossier as D;
+use Illuminate\Contracts\Console\Kernel;
+
+require '/var/www/html/vendor/autoload.php';
+$app = require '/var/www/html/bootstrap/app.php';
+$app->make(Kernel::class)->bootstrap();
+function check(bool $condition, string $message): void {
+    if (!$condition) throw new RuntimeException($message);
+}
+$dm="Primeiro parágrafo.\n\nSegundo parágrafo.";
+$lead=['id'=>78,'nome'=>'Ficha <script>alert(1)</script> {{ 7 * 7 }}', 'site'=>'https://example.test/site', 'instagram'=>'https://www.instagram.com/synthetic_a/', 'instagram_dados'=>['seguidores'=>8541], 'diag_curto'=>'Diagnóstico original', 'fontes'=>[['rotulo'=>'Site do perfil','url'=>'https://example.test/prova'],['rotulo'=>'Link inseguro','url'=>'javascript:alert(1)']], 'auditoria_landing'=>['oferta'=>'Oferta de teste','post'=>['url'=>'https://www.instagram.com/p/Synthetic/','observacao'=>'Publicação verificada'],'dm'=>$dm, 'revisao_visual'=>['url'=>'https://example.test/avaliacao','observacao'=>'Teste visual']], 'oportunidade_comercial'=>['tipo'=>'Landing nova','proximo'=>'Próxima ação']];
+$history=['status'=>'Qualificado','hist'=>['Contato anterior para conferência']];
+$raw=D::MARKER."\n".json_encode(['lead'=>$lead,'acompanhamento'=>$history,'instagram_entregas'=>[]]);
+$d=D::fromDescription($raw,'[PL:78] Ficha');
+$render=fn($stage)=>view('admin::leads.view.pescalead-dossier',['dossier'=>$d,'stageCode'=>$stage])->render();
+$html=$render('prospect');
+foreach (['Oportunidade comercial','Parecer de landing page','Acompanhamento','Fontes','8.541','Diagnóstico original','Próxima ação','DM Instagram · rascunho para revisão','Contato anterior para conferência',$dm,'https://example.test/prova'] as $needle) check(str_contains($html,$needle), 'Missing UI section: '.$needle);
+check(str_contains($html,'v-pre') && str_contains($html,'&lt;script&gt;') && !str_contains($html,'<script>alert(1)</script>') && !str_contains($html,'href="javascript:'), 'Imported fields must render only as escaped text');
+check(preg_match('/<details[^>]*data-pescalead-raw[^>]*>/', $html, $m) && !preg_match('/\sopen(?:=|\s|>)/', $m[0]), 'Technical archive must start closed');
+$closed=$render('lost');
+check(str_contains($closed,'DM Instagram · histórico') && !str_contains($closed,'DM Instagram · rascunho para revisão'), 'Closed lead cannot show an outreach draft');
+echo "Ficha: Blade renderizado, dados escapados, abas e mensagem conferidos\n";

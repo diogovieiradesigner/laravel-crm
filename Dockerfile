@@ -39,6 +39,7 @@ RUN a2dismod mpm_event mpm_worker \
     && patch -p1 < /usr/local/share/krayin/profile-menu.patch \
     && patch -p1 < /usr/local/share/krayin/instagram-profile.patch \
     && php tests/pescalead-profile.php \
+    && php tests/pescalead-dossier.php \
     && php -l routes/pescalead-instagram.php \
     && php /usr/local/share/krayin/install-pescalead-brand.php \
     && php /usr/local/share/krayin/install-dark-theme.php \

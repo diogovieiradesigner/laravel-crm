@@ -1,3 +1,76 @@
+diff --git a/app/Support/PescaleadDossier.php b/app/Support/PescaleadDossier.php
+new file mode 100644
+index 0000000..fecb520
+--- /dev/null
++++ b/app/Support/PescaleadDossier.php
+@@ -0,0 +1,67 @@
++<?php
++
++namespace App\Support;
++
++final class PescaleadDossier
++{
++    public const MARKER = 'REGISTRO INTEGRAL DE ORIGEM (JSON)';
++
++    private function __construct(public readonly array $data, public readonly string $raw) {}
++
++    public static function fromDescription(?string $description, string $title): ?self
++    {
++        if (!$description || strlen($description) > 180000 || !preg_match('/\A\[PL:(\d+)\] /', $title, $id)) {
++            return null;
++        }
++        $marker = strrpos($description, self::MARKER."\n");
++        if ($marker === false || ($marker && $description[$marker - 1] !== "\n")) {
++            return null;
++        }
++        $data = json_decode(substr($description, $marker + strlen(self::MARKER) + 1), true, 48);
++        if (!is_array($data) || !is_array($data['lead'] ?? null) || (string) ($data['lead']['id'] ?? '') !== $id[1]
++            || !is_array($data['acompanhamento'] ?? null) || !is_array($data['instagram_entregas'] ?? null)) {
++            return null;
++        }
++        return new self($data, $description);
++    }
++
++    public static function link(mixed $value): ?string
++    {
++        if (!is_string($value) || !filter_var($value, FILTER_VALIDATE_URL)) {
++            return null;
++        }
++        $parts = parse_url($value);
++        return !empty($parts['host']) && in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)
++            && !isset($parts['user']) && !isset($parts['pass']) ? $value : null;
++    }
++
++    public static function text(mixed $value): string
++    {
++        return is_string($value) || is_int($value) || is_float($value) ? (string) $value : '';
++    }
++
++    public static function obj(mixed $value): array
++    {
++        return is_array($value) ? $value : [];
++    }
++
++    public function dmState(?string $stage): string
++    {
++        $lead = $this->data['lead'];
++        $follow = $this->data['acompanhamento'];
++        $audit = self::obj($lead['auditoria_landing'] ?? null);
++        if (!self::text($audit['dm'] ?? null)) {
++            return 'none';
++        }
++        $status = $follow['status'] ?? $lead['status'] ?? '';
++        if ($stage !== 'prospect' || in_array($status, ['Contatado','Não contatar','Perdido','Sem resposta','Respondeu','Ganho','Proposta','Reunião agendada'], true)) {
++            return 'history';
++        }
++        foreach ($this->data['instagram_entregas'] as $item) {
++            if (in_array($item['status'] ?? $item['estado'] ?? null, ['enviado','reservado'], true)) {
++                return 'history';
++            }
++        }
++        return !empty($audit['dm_bloqueio']) || in_array($audit['dm_qualidade']['veredito'] ?? null, ['segurar','ajustar'], true) ? 'held' : 'draft';
++    }
++}
 diff --git a/app/Support/PescaleadProfile.php b/app/Support/PescaleadProfile.php
 new file mode 100644
 index 0000000..088a535
@@ -153,6 +226,180 @@ index 142a5c6..fafe90b 100644
  
                                              <div class="flex flex-col gap-0.5">
                                                  <span class="text-xs font-medium">
+diff --git a/packages/Webkul/Admin/src/Resources/views/leads/view.blade.php b/packages/Webkul/Admin/src/Resources/views/leads/view.blade.php
+index 4f7b96b..088c220 100644
+--- a/packages/Webkul/Admin/src/Resources/views/leads/view.blade.php
++++ b/packages/Webkul/Admin/src/Resources/views/leads/view.blade.php
+@@ -1,3 +1,4 @@
++@php($pescaleadDossier = \App\Support\PescaleadDossier::fromDescription($lead->description, $lead->title))
+ <x-admin::layouts>
+     <x-slot:title>
+         @lang('admin::app.leads.view.title', ['title' => strip_tags($lead->title)])
+@@ -111,9 +112,9 @@
+             <x-admin::activities
+                 :endpoint="route('admin.leads.activities.index', $lead->id)"
+                 :email-detach-endpoint="route('admin.leads.emails.detach', $lead->id)"
+-                :activeType="request()->query('tab') ?? (request()->query('from') === 'quotes' ? 'quotes' : 'all')"
++                :activeType="request()->query('tab') ?? (request()->query('from') === 'quotes' ? 'quotes' : ($pescaleadDossier ? 'description' : 'all'))"
+                 :extra-types="[
+-                    ['name' => 'description', 'label' => trans('admin::app.leads.view.tabs.description')],
++                    ['name' => 'description', 'label' => $pescaleadDossier ? 'Ficha Pescalead' : trans('admin::app.leads.view.tabs.description')],
+                     ['name' => 'products', 'label' => trans('admin::app.leads.view.tabs.products')],
+                     ['name' => 'quotes', 'label' => trans('admin::app.leads.view.tabs.quotes')],
+                 ]"
+@@ -130,9 +131,11 @@
+ 
+                 <!-- Description -->
+                 <x-slot:description>
+-                    <div class="p-4 dark:text-white">
+-                        {{ $lead->description }}
+-                    </div>
++                    @if ($pescaleadDossier)
++                        @include('admin::leads.view.pescalead-dossier', ['dossier' => $pescaleadDossier, 'stageCode' => $lead->stage?->code])
++                    @else
++                        <div v-pre class="p-4 dark:text-white pl-dossier__pre">{{ $lead->description }}</div>
++                    @endif
+                 </x-slot>
+             </x-admin::activities>
+ 
+diff --git a/packages/Webkul/Admin/src/Resources/views/leads/view/pescalead-dossier.blade.php b/packages/Webkul/Admin/src/Resources/views/leads/view/pescalead-dossier.blade.php
+new file mode 100644
+index 0000000..5685e1e
+--- /dev/null
++++ b/packages/Webkul/Admin/src/Resources/views/leads/view/pescalead-dossier.blade.php
+@@ -0,0 +1,121 @@
++@php
++    $d = $dossier->data;
++    $l = $d['lead'];
++    $h = $d['acompanhamento'];
++    $list = [\App\Support\PescaleadDossier::class, 'obj'];
++    $text = [\App\Support\PescaleadDossier::class, 'text'];
++    $link = [\App\Support\PescaleadDossier::class, 'link'];
++    $a = $list($l['auditoria_landing'] ?? null);
++    $o = $list($l['oportunidade_comercial'] ?? null);
++    $ig = $list($l['instagram_dados'] ?? null);
++    $post = $list($a['post'] ?? null);
++    $quality = $list($a['dm_qualidade'] ?? null);
++    $parecer = $list($h['parecer_qualificacao'] ?? $l['parecer_qualificacao'] ?? null);
++    $status = $text($h['status'] ?? $l['status'] ?? null);
++    $history = array_filter(array_map($text, $list($h['hist'] ?? null)), fn ($event) => $event !== '');
++    $dm = $text($a['dm'] ?? null);
++    $dmState = $dossier->dmState($stageCode);
++    $profile = $link($l['instagram'] ?? null);
++    $site = $link($l['site'] ?? null);
++    $siteStatus = $text($l['site_status'] ?? null);
++    $following = is_numeric($ig['seguidores'] ?? null) ? number_format((float) $ig['seguidores'], 0, ',', '.') : null;
++    $igDate = $text($ig['verificado_em'] ?? $ig['observado_em'] ?? null);
++    $sources = $list($l['fontes'] ?? null);
++    $contactName = $text($l['nome'] ?? null);
++    $company = $text($l['empresa'] ?? null);
++    $identity = ['Empresa' => $company !== $contactName ? $company : '', 'Segmento' => $l['segmento'] ?? '', 'Nicho' => $l['nicho'] ?? '', 'Cidade' => $l['cidade'] ?? '', 'CNPJ' => $l['cnpj'] ?? '', 'Telefone' => $l['fixo'] ?? '', 'E-mail' => $l['email'] ?? ''];
++@endphp
++<article class="pl-dossier" v-pre aria-label="Ficha de prospecção do Pesca Lead">
++    <header class="pl-dossier__head">
++        <div>
++            <span class="pl-dossier__label">Ficha de prospecção · Pesca Lead #{{ $text($l['id']) }}</span>
++            <h2>{{ $contactName ?: $company }}</h2>
++        </div>
++        @if ($status !== '')
++            <span class="pl-dossier__badge" title="Etapa registrada no painel antigo">Na migração: {{ $status }}</span>
++        @endif
++    </header>
++
++    <div class="pl-dossier__facts">
++        <section class="pl-dossier__fact" aria-label="Instagram">
++            <span class="pl-dossier__label">Instagram</span>
++            @if ($profile)<a href="{{ $profile }}" target="_blank" rel="noopener noreferrer">{{ '@'.trim((string) parse_url($profile, PHP_URL_PATH), '/') }}</a>@else<p>Perfil não registrado</p>@endif
++            @if ($following !== null)<small>{{ $following }} seguidores @if($igDate) · {{ $igDate }} @endif</small>@endif
++        </section>
++        <section class="pl-dossier__fact" aria-label="Site">
++            <span class="pl-dossier__label">Site</span>
++            @if ($site)<a href="{{ $site }}" target="_blank" rel="noopener noreferrer">{{ parse_url($site, PHP_URL_HOST) }}</a>@else<p>Sem link confirmado</p>@endif
++            @if ($siteStatus)<small>{{ $siteStatus }}</small>@endif
++        </section>
++    </div>
++
++    <div class="pl-dossier__body">
++        <div class="pl-dossier__main">
++            <section class="pl-dossier__panel" aria-label="Oportunidade comercial">
++                <h3>Oportunidade comercial</h3>
++                <div class="pl-dossier__badges">
++                    @foreach ([$o['tipo'] ?? '', $o['encaixe'] ?? '', !empty($o['confianca']) ? 'Confiança: '.$text($o['confianca']) : ''] as $tag)
++                        @if ($text($tag))<span class="pl-dossier__badge">{{ $text($tag) }}</span>@endif
++                    @endforeach
++                </div>
++                @include('admin::leads.view.pescalead-fields', ['fields' => ['Diagnóstico' => $l['diag_curto'] ?? $o['sinal'] ?? '', 'Sinal comercial' => ($o['sinal'] ?? '') !== ($l['diag_curto'] ?? '') ? ($o['sinal'] ?? '') : '', 'Próximo passo' => $o['proximo'] ?? $l['proximo'] ?? '', 'Motivo de descarte' => $l['motivo_perda'] ?? '']])
++            </section>
++
++            @if ($a)
++                <section class="pl-dossier__panel">
++                    <h3>Parecer de landing page</h3>
++                    @include('admin::leads.view.pescalead-fields', ['fields' => ['Oferta' => $a['oferta'] ?? '', 'Acesso ao perfil' => $a['perfil_status'] ?? '', 'Decisão' => $a['decisao'] ?? '']])
++                    @if ($link($post['url'] ?? null) || $text($post['observacao'] ?? null))
++                        <div class="pl-dossier__item"><b>Referência no Instagram</b>
++                            @if ($url = $link($post['url'] ?? null))<a href="{{ $url }}" target="_blank" rel="noopener noreferrer">Abrir publicação</a>@endif
++                            <p>{{ $text($post['observacao'] ?? null) }}</p>
++                        </div>
++                    @endif
++                    @foreach (['revisao_visual' => 'Revisão visual', 'revisao_copy_site' => 'Revisão da oferta e do site'] as $key => $label)
++                        @if ($review = $list($a[$key] ?? null))
++                            <details class="pl-dossier__details"><summary>{{ $label }}</summary>
++                                @include('admin::leads.view.pescalead-fields', ['fields' => ['Observação' => $review['observacao'] ?? '', 'Recomendação' => $review['recomendacao'] ?? '', 'Decisão' => $review['decisao'] ?? '', 'Tela avaliada' => $review['viewport'] ?? '']])
++                                @if ($url = $link($review['url'] ?? null))<a href="{{ $url }}" target="_blank" rel="noopener noreferrer">Abrir página avaliada</a>@endif
++                            </details>
++                        @endif
++                    @endforeach
++                    @if ($text($a['dm_bloqueio'] ?? null))<div class="pl-dossier__notice"><b>DM retida</b><p>{{ $text($a['dm_bloqueio']) }}</p></div>@endif
++                </section>
++            @endif
++
++            @if ($dmState === 'draft')
++                <section class="pl-dossier__panel pl-dossier__message"><h3>DM Instagram · rascunho para revisão</h3><p class="pl-dossier__pre">{{ $dm }}</p></section>
++            @elseif ($dmState !== 'none')
++                <details class="pl-dossier__panel pl-dossier__details pl-dossier__message"><summary>{{ $dmState === 'held' ? 'DM retida · consulta' : 'DM Instagram · histórico' }}</summary><p class="pl-dossier__pre">{{ $dm }}</p></details>
++            @endif
++
++            @if ($parecer)
++                <details class="pl-dossier__panel pl-dossier__details"><summary>Parecer de qualificação</summary>
++                    @include('admin::leads.view.pescalead-fields', ['fields' => ['Decisão' => $parecer['decisao'] ?? '', 'Resumo' => $parecer['resumo'] ?? $parecer['parecer'] ?? '', 'Próximo passo' => $parecer['proximo'] ?? '']])
++                    @if ($pending = $list($parecer['pendencias'] ?? null))<ul>@foreach ($pending as $reason) @if($text($reason))<li>{{ $text($reason) }}</li>@endif @endforeach</ul>@endif
++                </details>
++            @endif
++        </div>
++
++        <aside class="pl-dossier__side" aria-label="Dados e acompanhamento">
++            <section class="pl-dossier__panel"><h3>Informações</h3>
++                @include('admin::leads.view.pescalead-fields', ['fields' => $identity])
++            </section>
++            <section class="pl-dossier__panel"><h3>Acompanhamento</h3>
++                @include('admin::leads.view.pescalead-fields', ['fields' => ['Último contato' => $h['ultimo'] ?? '', 'Follow-up' => $h['followup'] ?? '', 'Notas' => $h['notas'] ?? '']])
++                @if ($history)<ol class="pl-dossier__history">@foreach (array_reverse($history) as $item)<li>{{ $item }}</li>@endforeach</ol>
++                @elseif (empty($h['ultimo']) && empty($h['notas']) && empty($h['followup']))<p class="pl-dossier__muted">Sem histórico no painel anterior.</p>@endif
++            </section>
++            @if ($sources)
++                <details class="pl-dossier__panel pl-dossier__details" open><summary>Fontes <span class="pl-dossier__badge">{{ count($sources) }}</span></summary>
++                    <ul class="pl-dossier__sources">@foreach($sources as $source)
++                        @php($source = $list($source))
++                        @if ($url = $link($source['url'] ?? null))<li><a href="{{ $url }}" target="_blank" rel="noopener noreferrer">{{ $text($source['rotulo'] ?? null) ?: parse_url($url, PHP_URL_HOST) }}</a></li>
++                        @elseif ($text($source['rotulo'] ?? null))<li>{{ $text($source['rotulo']) }}</li>@endif
++                    @endforeach</ul>
++                </details>
++            @endif
++        </aside>
++    </div>
++    <details class="pl-dossier__panel pl-dossier__details pl-dossier__raw" data-pescalead-raw><summary>Registro original importado</summary><pre class="pl-dossier__pre">{{ $dossier->raw }}</pre></details>
++</article>
+diff --git a/packages/Webkul/Admin/src/Resources/views/leads/view/pescalead-fields.blade.php b/packages/Webkul/Admin/src/Resources/views/leads/view/pescalead-fields.blade.php
+new file mode 100644
+index 0000000..30593e0
+--- /dev/null
++++ b/packages/Webkul/Admin/src/Resources/views/leads/view/pescalead-fields.blade.php
+@@ -0,0 +1,5 @@
++@foreach($fields as $label => $value)
++    @if (($shown = $text($value)) !== '')
++        <div class="pl-dossier__item"><b>{{ $label }}</b><p>{{ $shown }}</p></div>
++    @endif
++@endforeach
 diff --git a/packages/Webkul/Contact/src/Repositories/PersonRepository.php b/packages/Webkul/Contact/src/Repositories/PersonRepository.php
 index 4fdb05d..1ec5a95 100644
 --- a/packages/Webkul/Contact/src/Repositories/PersonRepository.php
@@ -256,6 +503,38 @@ index 0000000..874b5e4
 +    }, 3);
 +    $this->line(json_encode(['aplicado'=>$apply,'registros'=>$result], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 +})->purpose('Vincula perfis confirmados do Instagram sem criar telefone ou e-mail fictício');
+diff --git a/tests/pescalead-dossier.php b/tests/pescalead-dossier.php
+new file mode 100644
+index 0000000..9b7bd6f
+--- /dev/null
++++ b/tests/pescalead-dossier.php
+@@ -0,0 +1,26 @@
++<?php
++
++require __DIR__.'/../app/Support/PescaleadDossier.php';
++
++use App\Support\PescaleadDossier as D;
++
++function expectDossier(bool $ok, string $label): void {
++    if (!$ok) throw new RuntimeException($label);
++}
++$dm = "Oi.\n\nSegunda parte.";
++$bundle = ['lead'=>['id'=>78,'nome'=>'Perfil', 'auditoria_landing'=>['dm'=>$dm, 'dm_qualidade'=>['veredito'=>'pronta']]],'acompanhamento'=>['status'=>'Qualificado'],'instagram_entregas'=>[]];
++$source = "Texto preservado\n\n".D::MARKER."\n".json_encode($bundle);
++$d = D::fromDescription($source, '[PL:78] Perfil');
++expectDossier($d !== null && $d->data === $bundle && $d->raw === $source, 'Preserve exact record');
++expectDossier(D::fromDescription('Descrição comum', '[PL:78] Perfil') === null, 'Ordinary description');
++expectDossier(D::fromDescription($source, '[PL:79] Outro') === null, 'Do not show another lead');
++expectDossier(D::fromDescription($source.'INVALID', '[PL:78] Perfil') === null, 'Malformed input');
++expectDossier(D::link('javascript:alert(1)') === null && D::link('//www.instagram.com/a') === null && D::link('https://user@www.instagram.com/a') === null, 'Unsafe links rejected');
++expectDossier(D::link('https://www.instagram.com/a/') === 'https://www.instagram.com/a/', 'Real link stays intact');
++expectDossier($d->dmState('prospect') === 'draft' && $d->dmState('lost') === 'history', 'Current stage restricts draft');
++$bundle['instagram_entregas']['x']=['estado'=>'enviado'];
++expectDossier(D::fromDescription(D::MARKER."\n".json_encode($bundle), '[PL:78] Perfil')->dmState('prospect') === 'history', 'Sent does not become draft');
++$bundle['instagram_entregas']=[];
++$bundle['lead']['auditoria_landing']['dm_bloqueio']='Retida';
++expectDossier(D::fromDescription(D::MARKER."\n".json_encode($bundle), '[PL:78] Perfil')->dmState('prospect') === 'held', 'Blocked draft is distinct');
++echo "Dossiê: 9 verificações passaram\n";
 diff --git a/tests/pescalead-profile.php b/tests/pescalead-profile.php
 new file mode 100644
 index 0000000..7db8a86
