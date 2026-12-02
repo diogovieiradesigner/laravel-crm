@@ -198,3 +198,25 @@ html.dark .pl-dossier {
 .pl-dossier__history li + li,.pl-dossier__sources li + li { margin-top:.32rem; }
 @container (min-width: 26rem) { .pl-dossier__facts { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @container (min-width: 46rem) { .pl-dossier__body { grid-template-columns: minmax(0,1.85fr) minmax(0,1fr); } }
+
+/* Compact toolbar dedicated to imported lead fichas. */
+@media (min-width: 1024px) {
+    .pl-dossier-left { flex:0 0 17rem; width:17rem; min-width:17rem; max-width:17rem; }
+}
+.pl-dossier-left .pl-dossier-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.375rem; }
+.pl-dossier-actions > div > button { width:100%; height:auto; min-height:44px; flex-direction:row; gap:.375rem; padding:.28rem .4rem; font-size:.75rem; border-radius:.4rem; }
+.pl-dossier-actions > div > button > span { font-size:1em; line-height:1; }
+.pl-compact-tabs { position:relative; z-index:2; display:flex; flex-wrap:wrap; align-items:center; gap:.2rem .35rem; padding:.25rem .7rem; border-bottom:1px solid #dde2e8; }
+html.dark .pl-compact-tabs { border-color:#363e3b; }
+.pl-compact-tabs > button,.pl-compact-tabs__more > summary { min-height:44px; padding:.47rem .68rem; border:0; border-bottom:2px solid transparent; color:inherit; font-size:.8125rem; font-weight:650; cursor:pointer; }
+.pl-compact-tabs > button[aria-pressed="true"],.pl-compact-tabs__more > summary.is-selected { color:#076840; border-bottom-color:currentColor; }
+html.dark .pl-compact-tabs > button[aria-pressed="true"],html.dark .pl-compact-tabs__more > summary.is-selected { color:#83e5ac; }
+.pl-compact-tabs__more > summary { display:flex; align-items:center; gap:.2rem; list-style:none; }
+.pl-compact-tabs__more > summary::-webkit-details-marker { display:none; }
+.pl-compact-tabs__more > summary::after { content:'▾'; margin-left:.25rem; }
+.pl-compact-tabs__menu { position:absolute; z-index:10; top:calc(100% + .25rem); inset-inline-end:.4rem; min-width:min(13rem,calc(100% - .8rem)); max-width:calc(100% - .8rem); display:grid; padding:.25rem; border:1px solid #dde2e8; border-radius:.55rem; background:#fff; box-shadow:0 6px 18px #0002; }
+html.dark .pl-compact-tabs__menu { background:#191c1c; border-color:#363e3b; }
+.pl-compact-tabs__menu > button { min-height:44px; padding:.35rem .58rem; border-radius:.32rem; font-size:.8125rem; text-align:start; }
+.pl-compact-tabs__menu > button:is(:hover,[aria-pressed="true"]) { background:#eef6f3; }
+html.dark .pl-compact-tabs__menu > button:is(:hover,[aria-pressed="true"]) { background:#202d27; }
+.pl-compact-tabs :is(button,summary):focus-visible { outline:2px solid currentColor; outline-offset:-2px; }

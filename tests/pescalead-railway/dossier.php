@@ -35,4 +35,9 @@ try {
 } catch (ParseError $e) {
     echo "Regressão 500 reproduzida no Blade antigo e corrigida no atual\n";
 }
+$leadSource = file_get_contents(app('view.finder')->find('admin::leads.view'));
+$activitySource = file_get_contents(app('view.finder')->find('admin::components.activities.index'));
+check(str_contains($leadSource, ':compact-navigation=') && str_contains($leadSource, 'pl-dossier-left'), 'Compact layout must be opt-in on the imported lead view');
+check(str_contains($activitySource, "['description', 'all', 'note']") && str_contains($activitySource, 'overflowTabs') && str_contains($activitySource, 'v-else'), 'Keep three primary tabs, a secondary menu and the normal timeline');
+token_get_all($compiler->compileString($activitySource), TOKEN_PARSE);
 echo "Ficha: Blade renderizado, dados escapados, abas e mensagem conferidos\n";

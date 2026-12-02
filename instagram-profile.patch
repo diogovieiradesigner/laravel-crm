@@ -200,6 +200,126 @@ index 5989b43..11bf8a6 100644
              'emails' => $this->emails,
              'contact_numbers' => $this->contact_numbers,
              'organization' => $this->organization ? new OrganizationResource($this->organization) : null,
+diff --git a/packages/Webkul/Admin/src/Resources/views/components/activities/index.blade.php b/packages/Webkul/Admin/src/Resources/views/components/activities/index.blade.php
+index ca9e067..1dfb379 100644
+--- a/packages/Webkul/Admin/src/Resources/views/components/activities/index.blade.php
++++ b/packages/Webkul/Admin/src/Resources/views/components/activities/index.blade.php
+@@ -4,6 +4,7 @@
+     'activeType' => 'all',
+     'types' => null,
+     'extraTypes' => null,
++    'compactNavigation' => false,
+ ])
+ 
+ {!! view_render_event('admin.components.activities.before') !!}
+@@ -13,6 +14,7 @@
+     endpoint="{{ $endpoint }}"
+     email-detach-endpoint="{{ $emailDetachEndpoint }}"
+     active-type="{{ $activeType }}"
++    @if($compactNavigation) :compact-navigation="true" @endif
+     @if($types):types='@json($types)'@endif
+     @if($extraTypes):extra-types='@json($extraTypes)'@endif
+     ref="activities"
+@@ -40,11 +42,29 @@
+             {!! view_render_event('admin.components.activities.content.before') !!}
+ 
+             <div class="rounded-md border border-gray-300 bg-white dark:border-gray-800 dark:bg-gray-900">
+-                <div class="flex flex-wrap gap-2 border-b border-gray-300 dark:border-gray-800">
++                <div v-if="compactNavigation" class="pl-compact-tabs" aria-label="Seções da oportunidade">
++                    <button
++                        v-for="type in primaryTabs" :key="type.name" type="button"
++                        :aria-pressed="selectedType === type.name"
++                        @click="onTabChange(type.name)"
++                    >@{{ type.label }}</button>
++                    <details v-if="overflowTabs.length" ref="overflowMenu" class="pl-compact-tabs__more" @keydown.escape="closeOverflow(true)">
++                        <summary :class="{ 'is-selected': overflowSelection }">
++                            Mais<span v-if="overflowSelection"> · @{{ overflowSelection.label }}</span>
++                        </summary>
++                        <div class="pl-compact-tabs__menu">
++                            <button v-for="type in overflowTabs" :key="type.name" type="button"
++                                :aria-pressed="selectedType === type.name"
++                                @click="onTabChange(type.name); closeOverflow(true)"
++                            >@{{ type.label }}</button>
++                        </div>
++                    </details>
++                </div>
++                <div v-else class="flex flex-wrap gap-2 border-b border-gray-300 dark:border-gray-800">
+                     {!! view_render_event('admin.components.activities.content.types.before') !!}
+ 
+                     <div
+-                        v-for="type in types"
++                        v-for="type in availableTabs"
+                         class="cursor-pointer px-3 py-2.5 text-sm font-medium dark:text-white"
+                         :class="{'border-brandColor border-b-2 !text-brandColor transition': selectedType == type.name }"
+                         @click="onTabChange(type.name)"
+@@ -444,6 +464,11 @@ class="animate-spin text-2xl icon-resetting"
+                     ],
+                 },
+ 
++                compactNavigation: {
++                    type: Boolean,
++                    default: false,
++                },
++
+                 extraTypes: {
+                     type: Array,
+                     default: [],
+@@ -538,6 +563,25 @@ class="animate-spin text-2xl icon-resetting"
+             },
+ 
+             computed: {
++                availableTabs() {
++                    return [...(this.types || []), ...(this.extraTypes || [])];
++                },
++
++                primaryTabs() {
++                    return ['description', 'all', 'note']
++                        .map(name => this.availableTabs.find(type => type.name === name))
++                        .filter(Boolean)
++                        .map(type => type.name === 'all' ? { ...type, label: 'Atividades' } : type);
++                },
++
++                overflowTabs() {
++                    return this.availableTabs.filter(type => !this.primaryTabs.some(primary => primary.name === type.name));
++                },
++
++                overflowSelection() {
++                    return this.overflowTabs.find(type => type.name === this.selectedType);
++                },
++
+                 /**
+                  * Filtering and pagination now happen server-side, so the loaded
+                  * pages already contain only the selected type.
+@@ -548,12 +592,8 @@ class="animate-spin text-2xl icon-resetting"
+             },
+ 
+             mounted() {
+-                this.get();
+-
+-                if (this.extraTypes?.length) {
+-                    this.extraTypes.forEach(type => {
+-                        this.types.push(type);
+-                    });
++                if (!this.compactNavigation || !this.extraTypes.some(type => type.name === this.selectedType)) {
++                    this.get();
+                 }
+ 
+                 this.$emitter.on('on-activity-added', (activity) => this.activities.unshift(activity));
+@@ -566,6 +606,14 @@ class="animate-spin text-2xl icon-resetting"
+             },
+ 
+             methods: {
++                closeOverflow(restoreFocus) {
++                    const menu = this.$refs.overflowMenu;
++                    if (menu?.open) {
++                        menu.open = false;
++                        if (restoreFocus) menu.querySelector('summary')?.focus();
++                    }
++                },
++
+                 onTabChange(tabName) {
+                     this.selectedType = tabName;
+ 
 diff --git a/packages/Webkul/Admin/src/Resources/views/leads/index/kanban.blade.php b/packages/Webkul/Admin/src/Resources/views/leads/index/kanban.blade.php
 index 142a5c6..fafe90b 100644
 --- a/packages/Webkul/Admin/src/Resources/views/leads/index/kanban.blade.php
@@ -227,7 +347,7 @@ index 142a5c6..fafe90b 100644
                                              <div class="flex flex-col gap-0.5">
                                                  <span class="text-xs font-medium">
 diff --git a/packages/Webkul/Admin/src/Resources/views/leads/view.blade.php b/packages/Webkul/Admin/src/Resources/views/leads/view.blade.php
-index 4f7b96b..0a7acc9 100644
+index 4f7b96b..ba78c26 100644
 --- a/packages/Webkul/Admin/src/Resources/views/leads/view.blade.php
 +++ b/packages/Webkul/Admin/src/Resources/views/leads/view.blade.php
 @@ -1,3 +1,6 @@
@@ -237,6 +357,24 @@ index 4f7b96b..0a7acc9 100644
  <x-admin::layouts>
      <x-slot:title>
          @lang('admin::app.leads.view.title', ['title' => strip_tags($lead->title)])
+@@ -9,7 +12,7 @@
+         <!-- Left Panel -->
+         {!! view_render_event('admin.leads.view.left.before', ['lead' => $lead]) !!}
+ 
+-        <div class="max-lg:min-w-full max-lg:max-w-full [&>div:last-child]:border-b-0 lg:sticky lg:top-[73px] flex min-w-[394px] max-w-[394px] flex-col self-start rounded-lg border border-gray-300 bg-white dark:border-gray-800 dark:bg-gray-900">
++        <div class="max-lg:min-w-full max-lg:max-w-full [&>div:last-child]:border-b-0 lg:sticky lg:top-[73px] flex min-w-[394px] max-w-[394px] flex-col self-start rounded-lg border border-gray-300 bg-white dark:border-gray-800 dark:bg-gray-900{{ $pescaleadDossier ? ' pl-dossier-left' : '' }}">
+             <!-- Lead Information -->
+             <div class="flex w-full flex-col gap-2 border-b border-gray-300 p-4 dark:border-gray-800">
+                 <!-- Breadcrumb's -->
+@@ -53,7 +56,7 @@
+                 {!! view_render_event('admin.leads.view.title.after', ['lead' => $lead]) !!}
+ 
+                 <!-- Activity Actions -->
+-                <div class="flex flex-wrap gap-2">
++                <div class="flex flex-wrap gap-2{{ $pescaleadDossier ? ' pl-dossier-actions' : '' }}">
+                     {!! view_render_event('admin.leads.view.actions.before', ['lead' => $lead]) !!}
+ 
+                     @if (bouncer()->hasPermission('mail.compose'))
 @@ -101,7 +104,7 @@
          {!! view_render_event('admin.leads.view.right.before', ['lead' => $lead]) !!}
  
@@ -246,11 +384,12 @@ index 4f7b96b..0a7acc9 100644
              <!-- Stages Navigation -->
              @include ('admin::leads.view.stages')
  
-@@ -111,9 +114,9 @@
+@@ -111,9 +114,10 @@
              <x-admin::activities
                  :endpoint="route('admin.leads.activities.index', $lead->id)"
                  :email-detach-endpoint="route('admin.leads.emails.detach', $lead->id)"
 -                :activeType="request()->query('tab') ?? (request()->query('from') === 'quotes' ? 'quotes' : 'all')"
++                :compact-navigation="(bool) $pescaleadDossier"
 +                :activeType="request()->query('tab') ?? (request()->query('from') === 'quotes' ? 'quotes' : ($pescaleadDossier ? 'description' : 'all'))"
                  :extra-types="[
 -                    ['name' => 'description', 'label' => trans('admin::app.leads.view.tabs.description')],
@@ -258,7 +397,7 @@ index 4f7b96b..0a7acc9 100644
                      ['name' => 'products', 'label' => trans('admin::app.leads.view.tabs.products')],
                      ['name' => 'quotes', 'label' => trans('admin::app.leads.view.tabs.quotes')],
                  ]"
-@@ -130,9 +133,11 @@
+@@ -130,9 +134,11 @@
  
                  <!-- Description -->
                  <x-slot:description>
