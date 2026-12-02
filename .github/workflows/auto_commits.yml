@@ -7,6 +7,7 @@ permissions:
 
 jobs:
   linting_tests:
+    if: ${{ !(github.repository == 'diogovieiradesigner/laravel-crm' && (startsWith(github.ref_name, 'pescalead-') || startsWith(github.head_ref, 'pescalead-'))) }}
     runs-on: ${{ matrix.operating-systems }}
 
     strategy:

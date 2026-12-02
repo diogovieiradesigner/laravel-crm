@@ -31,3 +31,4 @@ run php artisan pescalead:instagram /tmp/pilot.json --apply
 run php /pilot/pilot.php check-second
 if run php artisan pescalead:instagram /tmp/pilot-conflict.json --apply; then echo 'Expected an existing-link conflict'; exit 1; fi
 run php /pilot/pilot.php check-second
+run php /pilot/pilot.php check-photo-write

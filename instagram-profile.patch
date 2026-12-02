@@ -73,6 +73,44 @@ index 0000000..a6ab2dc
 +        });
 +    }
 +};
+diff --git a/packages/Webkul/Admin/src/Http/Controllers/Lead/LeadController.php b/packages/Webkul/Admin/src/Http/Controllers/Lead/LeadController.php
+index 5218a4f..798a232 100755
+--- a/packages/Webkul/Admin/src/Http/Controllers/Lead/LeadController.php
++++ b/packages/Webkul/Admin/src/Http/Controllers/Lead/LeadController.php
+@@ -313,7 +313,32 @@ public function update(LeadForm $request, int $id): RedirectResponse|JsonRespons
+      */
+     public function updateAttributes(int $id)
+     {
+-        $this->preventUnauthorizedAccess($this->leadRepository->findOrFail($id)->user_id);
++        $lead = $this->leadRepository->findOrFail($id);
++        $this->preventUnauthorizedAccess($lead->user_id);
++
++        if (request()->has('pescalead_instagram_photo')) {
++            $evidence = request()->input('pescalead_instagram_photo');
++            $person = $lead->person;
++            $handle = \App\Support\PescaleadProfile::handle($person?->name);
++            abort_unless($lead->lead_pipeline_id == 2 && $person && $handle && str_starts_with($person->name, '@'), 422);
++            $photo = \App\Support\PescaleadProfile::photo($handle, $evidence);
++            abort_unless($photo !== null, 422);
++
++            $person->getConnection()->transaction(function () use ($lead, $person, $handle, $photo) {
++                $current = $lead->newQuery()->lockForUpdate()->findOrFail($lead->id);
++                abort_unless($current->lead_pipeline_id == 2 && $current->person_id == $person->id, 409);
++                $locked = $person->newQuery()->lockForUpdate()->findOrFail($person->id);
++                abort_unless(str_starts_with($locked->name, '@') && \App\Support\PescaleadProfile::handle($locked->name) === $handle, 409);
++                if ($locked->pescalead_instagram_photo !== $photo || $locked->pescalead_instagram_photo_handle !== $handle) {
++                    $locked->getConnection()->table('persons')->where('id', $locked->id)->update([
++                        'pescalead_instagram_photo' => $photo,
++                        'pescalead_instagram_photo_handle' => $handle,
++                    ]);
++                }
++            });
++
++            return response()->json(['person_id' => $person->id, 'handle' => $handle]);
++        }
+ 
+         $data = request()->all();
+ 
 diff --git a/packages/Webkul/Admin/src/Http/Resources/PersonResource.php b/packages/Webkul/Admin/src/Http/Resources/PersonResource.php
 index 5989b43..11bf8a6 100644
 --- a/packages/Webkul/Admin/src/Http/Resources/PersonResource.php

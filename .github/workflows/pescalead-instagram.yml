@@ -1,7 +1,7 @@
 name: Pesca Lead Instagram pilot
 on:
   push:
-    branches: [pescalead-instagram-piloto]
+    branches: [pescalead-instagram-piloto, pescalead-fotos-confirmadas]
 permissions:
   contents: read
 jobs:

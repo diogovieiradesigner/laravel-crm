@@ -70,7 +70,23 @@ if ($mode === 'check-dry') {
         need($resource['name'] === '@'.load('pilot')[$i]['handle'], 'Wrong card name');
         need($resource['pescalead_instagram_photo'] === ($i === 1 ? $photo : null), 'Wrong card avatar payload');
     }
-    if ($mode === 'check-first') {
+    if ($mode === 'check-photo-write') {
+        auth()->guard('user')->setUser(\Webkul\User\Models\User::findOrFail(1));
+        $controller = app(\Webkul\Admin\Http\Controllers\Lead\LeadController::class);
+        request()->replace(['pescalead_instagram_photo' => ['handle' => 'wrong_handle', 'url' => $photo]]);
+        try {
+            $controller->updateAttributes(3);
+            throw new RuntimeException('Mismatched photo accepted');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            need($e->getStatusCode() === 422, 'Wrong rejection status');
+        }
+        request()->replace(['pescalead_instagram_photo' => ['handle' => 'synthetic_new_b', 'url' => $photo]]);
+        for ($i = 0; $i < 2; $i++) {
+            $result = $controller->updateAttributes(3)->getData(true);
+            need($result['person_id'] === $records[2]['person_id'], 'Photo touched another person');
+        }
+        need(leads() === $records && Person::findOrFail($records[2]['person_id'])->pescalead_instagram_photo === $photo, 'Photo changed the lead or did not persist');
+    } elseif ($mode === 'check-first') {
         save('pilot-first', [$records, $actual]);
     } else {
         need([$records, $actual] === load('pilot-first'), 'Second run or conflict changed data');
